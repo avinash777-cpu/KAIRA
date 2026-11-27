@@ -1,0 +1,502 @@
+/* KAIRA HUD — fixed 380x240 frame. Base rules are the final visible state so a
+   failed or unsupported animation can never leave the HUD hidden. */
+
+.hud {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  color: #fff;
+  font-family: var(--font-mono);
+  animation-fill-mode: none;
+}
+
+.hud__panel {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+
+.hud[data-phase='exiting'] .hud__panel {
+  pointer-events: none;
+}
+
+.hud__frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* --- frame parts ------------------------------------------------------- */
+
+.hud__body {
+  fill: #000;
+}
+
+.hud__border {
+  fill: none;
+  stroke: #fff;
+  stroke-linejoin: miter;
+}
+
+.hud__border--outer {
+  stroke-width: 1.25;
+}
+
+.hud__border--mid {
+  stroke-width: 0.8;
+  stroke-opacity: 0.85;
+}
+
+.hud__border--inner {
+  stroke-width: 0.5;
+  stroke-opacity: 0.6;
+}
+
+.hud__tab {
+  fill: #fff;
+}
+
+.hud__microtab {
+  fill: #fff;
+}
+
+.hud__frame-text {
+  font-family: var(--font-mono);
+}
+
+.hud__title {
+  fill: #000;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.hud__mode {
+  fill: #000;
+  font-size: 7.5px;
+  letter-spacing: 0.2em;
+}
+
+.hud__link {
+  fill: #000;
+  font-size: 5.5px;
+  letter-spacing: 0.16em;
+}
+
+.hud__hatch {
+  opacity: 0.9;
+}
+
+.hud__vent {
+  fill: #fff;
+  opacity: 0.55;
+}
+
+.hud__barcode {
+  fill: #fff;
+  opacity: 0.7;
+}
+
+.hud__dots {
+  stroke: #fff;
+  stroke-width: 0.75;
+  stroke-dasharray: 2 4;
+  opacity: 0.45;
+}
+
+.hud__plate {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 0.8;
+  opacity: 0.55;
+}
+
+.hud__rivet {
+  fill: #fff;
+  opacity: 0.9;
+}
+
+.hud__step {
+  fill: #fff;
+  opacity: 0.85;
+}
+
+.hud__seg {
+  fill: #000;
+}
+
+/* --- content ----------------------------------------------------------- */
+
+.hud__content {
+  position: absolute;
+  top: 34px;
+  right: 12px;
+  left: 14px;
+  /* Measured barcode top + HUD_MESSAGES_BARCODE_GAP_PX. The fallback only
+     applies before the layout effect's first measurement. */
+  bottom: var(--hud-messages-bottom, 0px);
+  overflow: hidden;
+}
+
+.hud__log {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 2px 4px 0 0;
+  outline: none;
+  scrollbar-color: #5a5a5a transparent;
+  scrollbar-width: thin;
+}
+
+.hud__log[data-scrolled='true'] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px);
+}
+
+.hud__log::-webkit-scrollbar {
+  width: 4px;
+}
+
+.hud__log::-webkit-scrollbar-thumb {
+  background: #5a5a5a;
+}
+
+.hud__log:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 2px;
+}
+
+.hud__processing {
+  font-size: 8px;
+  letter-spacing: 0.26em;
+  color: #fff;
+  opacity: 0.8;
+}
+
+.hud__message {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px;
+  opacity: 0.45;
+}
+
+.hud__message--current {
+  opacity: 1;
+}
+
+.hud__label {
+  padding-top: 2px;
+  color: #a8a8a8;
+  font-size: 8px;
+  letter-spacing: 0.16em;
+}
+
+.hud__message--current .hud__label {
+  color: #fff;
+}
+
+.hud__text {
+  margin: 0;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.hud__line {
+  display: block;
+}
+
+.hud__line--spoken {
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
+}
+
+.hud__debug {
+  position: absolute;
+  left: 0;
+  bottom: -16px;
+  padding: 2px 4px;
+  background: #000;
+  color: #fff;
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* --- wire -------------------------------------------------------------- */
+
+.hud-wire {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.hud-wire__path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.hud-wire__node {
+  fill: none;
+}
+
+.hud-wire__dot {
+  fill: #fff;
+  stroke: none;
+}
+
+.hud-wire__ring {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 0.75;
+  stroke-dasharray: 2 2;
+  opacity: 0.8;
+}
+
+.hud-wire__bracket {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+/* --- entrance / exit choreography ------------------------------------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .hud[data-phase='entering'] .hud__body {
+    animation: hud-shutter 460ms cubic-bezier(0.33, 0, 0.2, 1) 120ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__border--outer {
+    animation: hud-trace 420ms cubic-bezier(0.4, 0, 0.2, 1) 60ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__border--mid {
+    animation: hud-trace 420ms cubic-bezier(0.4, 0, 0.2, 1) 120ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__border--inner {
+    animation: hud-trace 420ms cubic-bezier(0.4, 0, 0.2, 1) 180ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__tab {
+    animation: hud-tab-wipe 260ms cubic-bezier(0.22, 1, 0.36, 1) 500ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__microtab {
+    animation: hud-fade-in 180ms ease-out 560ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__title,
+  .hud[data-phase='entering'] .hud__mode {
+    animation: hud-text-in 160ms ease-out 560ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__link {
+    animation: hud-fade-in 160ms ease-out 600ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__vent {
+    animation: hud-fade-in 180ms ease-out 560ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__barcode {
+    animation: hud-fade-in 180ms ease-out 600ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__dots {
+    animation: hud-fade-in 180ms ease-out 620ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__plate {
+    animation: hud-fade-in 180ms ease-out 640ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__rivet {
+    animation: hud-fade-in 180ms ease-out 660ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__step {
+    animation: hud-fade-in 180ms ease-out 680ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__seg {
+    animation: hud-fade-in 160ms ease-out 700ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__hatch {
+    animation: hud-fade-in 180ms ease-out 740ms backwards;
+  }
+
+  .hud[data-phase='entering'] .hud__content {
+    animation: hud-text-in 160ms ease-out 720ms backwards;
+  }
+
+  .hud[data-phase='entering'] + .hud-wire .hud-wire__path {
+    stroke-dasharray: 1;
+    animation: hud-wire-draw 380ms cubic-bezier(0.33, 0, 0.2, 1) backwards;
+  }
+
+  .hud[data-phase='entering'] + .hud-wire .hud-wire__node {
+    animation: hud-fade-in 200ms ease-out 280ms backwards;
+  }
+
+  .hud[data-phase='exiting'] {
+    pointer-events: none;
+  }
+
+  .hud[data-phase='exiting'] .hud__panel {
+    animation: hud-frame-collapse 350ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .hud[data-phase='exiting'] .hud__content {
+    animation: hud-text-out 140ms ease-in forwards;
+  }
+
+  .hud[data-phase='exiting'] + .hud-wire .hud-wire__path {
+    stroke-dasharray: 1;
+    animation: hud-wire-retract 300ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .hud[data-phase='exiting'] + .hud-wire .hud-wire__node {
+    animation: hud-fade-out 140ms ease-in forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud[data-phase='entering'] {
+    animation: hud-root-fade 150ms ease-out backwards;
+  }
+
+  .hud[data-phase='exiting'] {
+    animation: hud-root-fade 150ms ease-in forwards;
+  }
+
+  .hud[data-phase='exiting'] + .hud-wire {
+    animation: hud-root-fade 150ms ease-in forwards;
+  }
+}
+
+@keyframes hud-trace {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes hud-shutter {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes hud-tab-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes hud-text-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hud-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hud-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes hud-frame-collapse {
+  0% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+  55% {
+    clip-path: inset(24% 0 24% 0);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(50% 0 50% 0);
+    opacity: 0;
+  }
+}
+
+@keyframes hud-text-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes hud-wire-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes hud-wire-retract {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes hud-root-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
