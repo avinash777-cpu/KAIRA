@@ -15,9 +15,6 @@ export default defineConfig({
   server: {
     port: 5173,
     open: true,
-    allowedHosts: [
-      "seasons-merely-pixels-silence.trycloudflare.com",
-    ],
   },
   preview: {
     open: false,
