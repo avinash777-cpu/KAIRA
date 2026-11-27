@@ -112,5 +112,4 @@ Keep the backend bound to `127.0.0.1`. If you bind it to `0.0.0.0`, other device
 
 ## Known issues
 
-- Two HUD tests in `src/__tests__/appSmoke.test.tsx` currently fail.
 - The voice follow-up behaviour and its core animation are due for a rework.
