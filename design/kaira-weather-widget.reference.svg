@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="372" viewBox="20 20 600 372" style="overflow:visible;filter:drop-shadow(0 0 3px rgba(255,255,255,.3))">
+<!--
+KAIRA weather widget, approved design (horizontal, black and white).
+Coordinates are final. Elements tagged data-dyn are the ones that take live data.
+The id values "sec", "d" must be made unique per instance (React useId) when ported.
+Fonts: Orbitron (.o) and Share Tech Mono (.m).
+-->
+<style>
+.o{font-family:'Orbitron',sans-serif;font-weight:700;fill:#fff}
+.m{font-family:'Share Tech Mono',monospace;font-size:11px;fill:#8d8d8d;letter-spacing:1.5px}
+.k{fill:#000}
+</style>
+<defs>
+<pattern id="d" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".7" fill="#262626"/></pattern>
+<clipPath id="sec"><path data-dyn="dial-sector" d="M150 160L150 96A64 64 0 1 1 106.4 206.8Z"/></clipPath>
+</defs>
+<g transform="translate(20,20)">
+
+<!-- FRAME: outer body, dot grid, inner outline, broken third line -->
+<path d="M0 50L18 32H562L580 50V330L552 358H130L118 372H28L0 344Z" fill="#000" stroke="#fff" stroke-width="1.5"/>
+<rect x="12" y="46" width="556" height="310" fill="url(#d)"/>
+<path d="M8 54L21 41H559L572 54V327L548 350H126L114 364H32L8 340Z" fill="none" stroke="#fff"/>
+<path d="M15 80V320L26 331M565 90V300" fill="none" stroke="#666"/>
+<rect class="scan" x="12" y="56" width="556" height="2" fill="#fff" opacity=".22"><animate attributeName="y" values="56;348" dur="7s" repeatCount="indefinite"/></rect>
+
+<!-- FRAME: white corner wedges, bottom hatch, side hatch strips, side notches, rivets -->
+<polygon points="0,322 0,344 28,372 118,372 111,365 34,365 12,342 12,322" fill="#fff"/>
+<polygon points="580,300 580,330 552,358 538,358 568,328 568,300" fill="#fff"/>
+<path d="M130 372l8-8M142 372l8-8M154 372l8-8M166 372l8-8M178 372l8-8M190 372l8-8M202 372l8-8M214 372l8-8M226 372l8-8M238 372l8-8M250 372l8-8M262 372l8-8M274 372l8-8M286 372l8-8M298 372l8-8M310 372l8-8M322 372l8-8M334 372l8-8M346 372l8-8M358 372l8-8" stroke="#fff" stroke-width="3" fill="none"/>
+<line x1="575.5" y1="110" x2="575.5" y2="200" stroke="#fff" stroke-width="6" stroke-dasharray="2 3"/>
+<line x1="4.5" y1="120" x2="4.5" y2="220" stroke="#fff" stroke-width="6" stroke-dasharray="2 3"/>
+<path d="M580 230L570 240V270L580 280M0 230L10 240V270L0 280" fill="none" stroke="#fff"/>
+<g fill="none" stroke="#fff"><circle cx="24" cy="62" r="3.5"/><circle cx="556" cy="62" r="3.5"/><circle cx="24" cy="334" r="3.5"/><circle cx="556" cy="334" r="3.5"/></g>
+
+<!-- TITLE TAB (static text WEATHER, no link label) -->
+<polygon points="14,0 300,0 320,16 420,16 440,34 440,44 28,44 14,32" fill="#fff"/>
+<path d="M30 38H290M336 28H416" stroke="#000" fill="none"/><rect x="336" y="32" width="10" height="3" class="k"/><rect x="350" y="32" width="10" height="3" class="k"/><rect x="364" y="32" width="10" height="3" class="k"/>
+<text x="32" y="30" class="o" style="fill:#000;font-size:18px;font-weight:900;letter-spacing:5px">WEATHER</text>
+<path d="M326 12l10-12M338 12l10-12M350 12l10-12M362 12l10-12M374 12l10-12M386 12l10-12M398 12l10-12" stroke="#fff" stroke-width="3" fill="none"/>
+
+<!-- WIRE ANCHOR: node ring on the right edge. The single wire to the AI Core starts at its center (586,215). Do not draw any other wire. -->
+<circle data-wire-anchor cx="586" cy="215" r="4" fill="#000" stroke="#fff"/><circle cx="586" cy="215" r="1.5" fill="#fff"/>
+
+<!-- LEFT COLUMN -->
+<text data-dyn="city" class="o" x="30" y="72" style="font-size:12px;letter-spacing:3px">HYDERABAD · IN</text>
+<line x1="62" y1="90" x2="62" y2="232" stroke="#666" stroke-width="6" stroke-dasharray="1 9"/>
+<line x1="65" y1="94" x2="65" y2="232" stroke="#fff" stroke-width="12" stroke-dasharray="1 35.5"/>
+<text class="m" x="30" y="98">50</text><text class="m" x="30" y="232">00</text>
+<polygon data-dyn="ruler-marker" points="48,138 58,144 48,150" fill="#fff"/>
+
+<circle cx="150" cy="160" r="64" fill="none" stroke="#fff"/>
+<g class="tick-ring"><circle cx="150" cy="160" r="59" fill="none" stroke="#777" stroke-width="5" stroke-dasharray="1.5 4.8"/><animateTransform attributeName="transform" type="rotate" from="0 150 160" to="360 150 160" dur="90s" repeatCount="indefinite"/></g>
+<circle cx="150" cy="160" r="50" fill="none" stroke="#2c2c2c" stroke-width="7" stroke-dasharray="8 2.5"/>
+<circle cx="150" cy="160" r="50" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="8 2.5" clip-path="url(#sec)"/>
+<circle cx="150" cy="160" r="40" fill="none" stroke="#777" stroke-dasharray="2 4"/>
+<path d="M150 90v10M150 230v-10M86 160h10M214 160h-10" stroke="#fff" stroke-width="2.5"/>
+<g data-dyn="dial-pointer"><circle cx="115.9" cy="196.6" r="4" fill="#fff"/><circle cx="115.9" cy="196.6" r="7.5" fill="none" stroke="#fff"/></g>
+<circle cx="150" cy="134" r="3" fill="#fff"/><circle cx="150" cy="134" r="6.5" fill="none" stroke="#aaa" stroke-dasharray="2 3"/>
+<text data-dyn="temp" class="o" x="150" y="172" text-anchor="middle" style="font-size:34px;font-weight:900">31<tspan style="font-size:13px">°C</tspan></text>
+<text class="m" x="150" y="188" text-anchor="middle">NOW</text>
+
+<polygon points="30,236 212,236 224,248 212,260 30,260 22,248" fill="#fff"/>
+<text data-dyn="condition" class="o" x="40" y="253" style="fill:#000;font-size:11px;letter-spacing:2px">PARTLY CLOUDY</text>
+<text class="m" x="30" y="278">HI</text><text data-dyn="hi" class="o" x="30" y="296" style="font-size:13px">33°</text>
+<text class="m" x="86" y="278">LO</text><text data-dyn="lo" class="o" x="86" y="296" style="font-size:13px">24°</text>
+<text class="m" x="142" y="278">FEEL</text><text data-dyn="feel" class="o" x="142" y="296" style="font-size:13px">34°</text>
+<text class="m" x="190" y="278">RAIN</text><text data-dyn="rain" class="o" x="190" y="296" style="font-size:13px">20%</text>
+<path d="M78 268V300M134 268V300M182 268V300" stroke="#555"/>
+<text data-dyn="updated" class="m" x="30" y="318">RX 98% · T+00:42</text>
+<line x1="30" y1="334" x2="110" y2="334" stroke="#fff" stroke-width="10" stroke-dasharray="2 2 1 3 4 2 1 2 3 3 1 2 2 1"/>
+<line x1="118" y1="334" x2="214" y2="334" stroke="#555" stroke-dasharray="1 5"/>
+<path d="M232 56V342" stroke="#444" stroke-dasharray="2 4"/>
+
+<!-- RIGHT AREA: four sensor cells -->
+<g fill="none" stroke="#fff"><path d="M236 62H374L386 74V114H248L236 102Z"/><path d="M394 62H532L544 74V114H406L394 102Z"/><path d="M236 122H374L386 134V174H248L236 162Z"/><path d="M394 122H532L544 134V174H406L394 162Z"/></g>
+<text class="m" x="248" y="78">HUMIDITY</text><text data-dyn="humidity" class="o" x="248" y="98" style="font-size:14px">62%</text>
+<line x1="248" y1="107" x2="372" y2="107" stroke="#333" stroke-width="3" stroke-dasharray="9 3"/><line data-dyn="humidity-bar" x1="248" y1="107" x2="324" y2="107" stroke="#fff" stroke-width="3" stroke-dasharray="9 3"/>
+<text class="m" x="406" y="78">WIND NE</text><text data-dyn="wind" class="o" x="406" y="98" style="font-size:13px">14 km/h</text>
+<circle cx="506" cy="90" r="12" fill="none" stroke="#fff"/><circle cx="506" cy="90" r="16" fill="none" stroke="#666" stroke-dasharray="1 4"/><polygon data-dyn="wind-arrow" points="506,80 510,92 506,89 502,92" fill="#fff" transform="rotate(45 506 90)"/>
+<text class="m" x="248" y="138">PRESSURE</text><text data-dyn="pressure" class="o" x="248" y="158" style="font-size:14px">1008<tspan style="font-size:10px"> hPa</tspan></text>
+<path d="M337 162A13 13 0 0 1 363 162" fill="none" stroke="#fff"/><path data-dyn="pressure-needle" d="M350 162L357 152" stroke="#fff" stroke-width="2"/><circle cx="350" cy="162" r="2" fill="#fff"/>
+<text class="m" x="406" y="138">UV INDEX</text><text data-dyn="uv" class="o" x="406" y="158" style="font-size:14px">7 HIGH</text>
+<g data-dyn="uv-bars"><g fill="#fff"><rect x="488" y="160" width="7" height="6"/><rect x="498" y="156" width="7" height="10"/><rect x="508" y="152" width="7" height="14"/><rect x="518" y="148" width="7" height="18"/></g><rect x="528" y="144" width="7" height="22" fill="#444"/></g>
+
+<!-- RIGHT AREA: 24 hour curve (x 240 to 540, y 232 to 320, baseline y 320) -->
+<text class="o" x="236" y="196" style="font-size:11px;letter-spacing:3px">24H TEMP CURVE</text><text data-dyn="minmax" class="m" x="544" y="196" text-anchor="end">MAX 33° MIN 24°</text>
+<path d="M240 240H540M240 264H540M240 288H540" stroke="#333" stroke-dasharray="2 4"/>
+<path data-dyn="curve-area" d="M240 288C262 291 270 296 290 296S318 304 340 304S368 284 390 272S418 246 440 240S468 230 490 232S522 246 540 256V320H240Z" fill="#fff" opacity=".12"/>
+<path data-dyn="curve-drops" d="M290 296V320M340 304V320M390 272V320M440 240V320M490 232V320" stroke="#777" stroke-dasharray="1 3"/>
+<path data-dyn="curve-line" d="M240 288C262 291 270 296 290 296S318 304 340 304S368 284 390 272S418 246 440 240S468 230 490 232S522 246 540 256" fill="none" stroke="#fff" stroke-width="2"/>
+<g data-dyn="curve-dots" fill="#fff"><circle cx="290" cy="296" r="2.5"/><circle cx="340" cy="304" r="2.5"/><circle cx="390" cy="272" r="2.5"/><circle cx="440" cy="240" r="2.5"/><circle cx="490" cy="232" r="2.5"/></g>
+<g data-dyn="now-marker"><line x1="377.5" y1="214" x2="377.5" y2="320" stroke="#fff" stroke-dasharray="2 3"/><rect x="372.5" y="275" width="10" height="10" fill="#fff" transform="rotate(45 377.5 280)"/><text class="o" x="377.5" y="209" text-anchor="middle" style="font-size:10px">NOW</text></g>
+<line x1="240" y1="320" x2="540" y2="320" stroke="#fff"/>
+<text class="m" x="240" y="337">00</text><text class="m" x="290" y="337" text-anchor="middle">04</text><text class="m" x="340" y="337" text-anchor="middle">08</text><text class="m" x="390" y="337" text-anchor="middle">12</text><text class="m" x="440" y="337" text-anchor="middle">16</text><text class="m" x="490" y="337" text-anchor="middle">20</text><text class="m" x="540" y="337" text-anchor="end">24</text>
+</g></svg>
