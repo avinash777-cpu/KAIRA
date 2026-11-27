@@ -31,10 +31,20 @@ const originalConsoleError = console.error;
 const originalConsoleWarn = console.warn;
 const originalLocalStorage = global.localStorage;
 const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
+const originalInnerWidth = window.innerWidth;
+const originalInnerHeight = window.innerHeight;
+
+function setViewport(width: number, height: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+}
 
 // jsdom has no layout engine: give the core stable geometry so the real wire
 // measurement code can run. The HUD itself is fixed-size and never measured.
 function installLayoutMock() {
+  // jsdom's default 1024x768 puts the HUD on top of this core, so no clean wire
+  // route can exist. Use a desktop-sized viewport.
+  setViewport(1440, 900);
   const coreRect = { left: 240, top: 54, width: 700, height: 700 };
   const makeRect = (left: number, top: number, width: number, height: number) => ({
     left, top, width, height,
@@ -51,6 +61,7 @@ function installLayoutMock() {
 
 function restoreLayoutMock() {
   Element.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+  setViewport(originalInnerWidth, originalInnerHeight);
 }
 
 const errorMessages: string[] = [];
