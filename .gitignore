@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+*.log
+.DS_Store
+
+# Local-only files
+.hud-backup/
+.voice-backup/
+m3-screenshots/
+model-bakeoff-output.txt
+DIAGNOSTIC_REPORT.md
+HUD_FRAME_REPORT.md
+HANDOFF.md
+public/models/*.tar.gz
+.agents/
