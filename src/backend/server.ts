@@ -1,0 +1,324 @@
+/**
+ * Minimal HTTP server exposing the holographic response backend.
+ *
+ * Built on Node.js built-ins only (no Express, no extra dependencies). A single
+ * SSE endpoint accepts a user message, streams genuine AI response chunks, and
+ * emits the typed lifecycle event contract. The server is intentionally small:
+ * it does not own auth, file management, system control, or browsing.
+ *
+ * Frontend integration contract:
+ *   POST /v1/responses  { message, taskId?, taskKind?, stream? }
+ *     → text/event-stream of ResponseEvent frames
+ *   POST /v1/tts        { text, lang?, voice? }
+ *     → audio/mpeg bytes (never cached, never written to disk)
+ *   GET  /v1/health     → { ok, configured, activeCount, tts }
+ */
+
+import dotenv from 'dotenv';
+dotenv.config({ path: new URL('../../.env', import.meta.url) });
+
+import { createServer, type Server as HttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { ResponseService } from './responseService';
+import { BackendConfig, ResponseRequest } from './types';
+import {
+  TtsRateLimiter,
+  TtsService,
+  TtsValidationError,
+  validateTtsRequest,
+} from './ttsService';
+import { SttService, SttNotConfiguredError, SttProviderError, SttTimeoutError, SttDeadlineError } from './sttService';
+import type { SttResult } from './sttService';
+
+const PORT = Number(process.env.PORT || 8787);
+const HOST = process.env.HOST || '0.0.0.0';
+
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '*';
+
+function jsonBody(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let buf = '';
+    req.on('data', (chunk) => { buf += chunk; });
+    req.on('end', () => {
+      if (!buf.trim()) resolve(null);
+      else {
+        try { resolve(JSON.parse(buf)); } catch (err) { reject(new Error('invalid json')); }
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function sendJson(res: ServerResponse, status: number, payload: unknown): void {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Content-Length': String(Buffer.byteLength(body)),
+    'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+  });
+  res.end(body);
+}
+
+function sendSseHeaders(res: ServerResponse): void {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache, no-transform',
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no',
+    'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+  });
+}
+
+async function handleSttRequest(req: IncomingMessage, res: ServerResponse, stt: SttService): Promise<SttResult> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+    req.on('end', async () => {
+      try {
+        const buffer = Buffer.concat(chunks);
+        if (buffer.length === 0) {
+          reject(new SttProviderError('Empty audio data'));
+          return;
+        }
+        const contentType = req.headers['content-type'] ?? '';
+        const boundaryMatch = contentType.match(/boundary=([^;]+)/);
+        if (!boundaryMatch) {
+          reject(new SttProviderError('Missing multipart boundary'));
+          return;
+        }
+        const boundary = boundaryMatch[1].replace(/^"|"$/g, '');
+        const result = await parseMultipartAudio(buffer, boundary, stt);
+        resolve(result);
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function parseMultipartAudio(buffer: Buffer, boundary: string, stt: SttService): Promise<SttResult> {
+  const delimiter = Buffer.from(`--${boundary}`);
+  const parts = splitMultipart(buffer, delimiter);
+  for (const part of parts) {
+    const headerEnd = part.indexOf(Buffer.from('\r\n\r\n'));
+    if (headerEnd === -1) continue;
+    const headers = part.slice(0, headerEnd).toString();
+    const body = part.slice(headerEnd + 4);
+    if (headers.includes('name="file"') || headers.includes("name='file'")) {
+      const contentTypeMatch = headers.match(/Content-Type:\s*([^\r\n]+)/i);
+      const mimeType = contentTypeMatch ? contentTypeMatch[1].trim() : 'audio/webm';
+      return stt.transcribe(body, mimeType);
+    }
+  }
+  return Promise.reject(new SttProviderError('No audio file found in multipart data'));
+}
+
+function splitMultipart(buffer: Buffer, delimiter: Buffer): Buffer[] {
+  const parts: Buffer[] = [];
+  let start = 0;
+  while (true) {
+    const idx = buffer.indexOf(delimiter, start);
+    if (idx === -1) break;
+    if (idx > start) {
+      const part = buffer.slice(start, idx);
+      if (part.length > 2) parts.push(part.slice(0, -2)); // Remove trailing \r\n
+    }
+    start = idx + delimiter.length;
+    if (buffer.slice(start, start + 2).equals(Buffer.from('--'))) break; // End boundary
+  }
+  return parts;
+}
+
+export interface BackendServerOptions {
+  tts?: TtsService;
+  ttsRateLimiter?: TtsRateLimiter;
+  stt?: SttService;
+}
+
+export function createBackendServer(
+  service: ResponseService,
+  options: BackendServerOptions = {},
+): HttpServer {
+  const tts = options.tts ?? new TtsService();
+  const ttsRateLimiter = options.ttsRateLimiter ?? new TtsRateLimiter(30, 60_000);
+  const stt = options.stt ?? new SttService();
+
+  return createServer(async (req, res) => {
+    const url = new URL(req.url ?? '', `http://${HOST}:${PORT}`);
+    const method = req.method ?? 'GET';
+    const path = url.pathname;
+
+    // CORS preflight.
+    if (method === 'OPTIONS') {
+      if (path === '/api/stt' || path === '/v1/stt' || path === '/api/tts' || path === '/v1/tts') {
+        console.log(`[backend] OPTIONS ${path} -> 204 (CORS preflight, origin=${req.headers.origin ?? 'none'})`);
+      }
+      res.writeHead(204, {
+        'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Max-Age': '86400',
+      });
+      res.end();
+      return;
+    }
+
+    // Health.
+    if (path === '/v1/health' && method === 'GET') {
+      sendJson(res, 200, {
+        ok: true,
+        configured: service.isConfigured,
+        activeCount: service.activeCount,
+        service: 'holographic-response-backend',
+        tts: { available: true },
+      });
+      return;
+    }
+
+    // Text-to-speech: streamed MP3 bytes synthesized in memory.
+    if ((path === '/v1/tts' || path === '/api/tts') && method === 'POST') {
+      const clientKey = req.socket.remoteAddress ?? 'unknown';
+      const rate = ttsRateLimiter.check(clientKey);
+      if (!rate.allowed) {
+        res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+        sendJson(res, 429, { error: { code: 'rate_limited' } });
+        return;
+      }
+
+      let body: unknown;
+      try {
+        body = await jsonBody(req);
+      } catch {
+        sendJson(res, 400, { error: { code: 'invalid_json' } });
+        return;
+      }
+
+      let input;
+      try {
+        input = validateTtsRequest(body);
+      } catch (err) {
+        if (err instanceof TtsValidationError) {
+          sendJson(res, err.status, { error: { code: err.code } });
+        } else {
+          sendJson(res, 400, { error: { code: 'validation_error' } });
+        }
+        return;
+      }
+
+      try {
+        const audio = await tts.synthesize(input);
+        res.writeHead(200, {
+          'Content-Type': 'audio/mpeg',
+          'Content-Length': String(audio.length),
+          'Cache-Control': 'no-store',
+          Connection: 'keep-alive',
+          'Keep-Alive': 'timeout=5, max=100',
+          'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+        });
+        res.end(audio);
+      } catch {
+        // Never echo the spoken text or provider internals.
+        sendJson(res, 502, { error: { code: 'tts_unavailable' } });
+      }
+      return;
+    }
+
+    // Speech-to-text: accepts audio file, returns transcription with language detection.
+    if ((path === '/v1/stt' || path === '/api/stt') && method === 'POST') {
+      const sttStartedAt = Date.now();
+      const sttBytes = Number(req.headers['content-length'] ?? 0) || 0;
+      const sttDone = (status: number) => {
+        console.log(`[backend] ${method} ${path} status=${status} bytes=${sttBytes} ms=${Date.now() - sttStartedAt}`);
+      };
+      console.log(`[backend] ${method} ${path} start bytes=${sttBytes} origin=${req.headers.origin ?? 'none'} content-type=${req.headers['content-type'] ?? 'none'}`);
+
+      const clientKey = req.socket.remoteAddress ?? 'unknown';
+      const rate = ttsRateLimiter.check(clientKey);
+      if (!rate.allowed) {
+        res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+        sendJson(res, 429, { error: { code: 'rate_limited' } });
+        sttDone(429);
+        return;
+      }
+
+      const contentType = req.headers['content-type'] ?? '';
+      if (!contentType.includes('multipart/form-data')) {
+        sendJson(res, 400, { error: { code: 'invalid_content_type', message: 'Expected multipart/form-data' } });
+        sttDone(400);
+        return;
+      }
+
+      try {
+        const result = await handleSttRequest(req, res, stt);
+        sendJson(res, 200, result);
+        sttDone(200);
+      } catch (err) {
+        if (err instanceof SttNotConfiguredError) {
+          sendJson(res, 503, { error: { code: 'stt_not_configured', message: err.message } });
+          sttDone(503);
+        } else if (err instanceof SttTimeoutError) {
+          sendJson(res, 408, { error: { code: 'stt_timeout', message: err.message } });
+          sttDone(408);
+        } else if (err instanceof SttDeadlineError) {
+          sendJson(res, 504, { error: { code: 'stt_timeout', message: err.message, pending: err.pending } });
+          sttDone(504);
+        } else if (err instanceof SttProviderError) {
+          // Surface the upstream provider reason (never the key) so the debug panel can show it.
+          sendJson(res, 502, { error: { code: 'stt_provider_error', message: err.message, upstream: err.upstreamText ?? null } });
+          sttDone(502);
+        } else {
+          sendJson(res, 500, { error: { code: 'stt_internal_error', message: 'Transcription failed' } });
+          sttDone(500);
+        }
+      }
+      return;
+    }
+
+    // Response stream (SSE).
+    if (path === '/v1/responses' && method === 'POST') {
+      let body: unknown;
+      try { body = await jsonBody(req); } catch {
+        sendJson(res, 400, { error: 'invalid json', code: 'invalid_json' });
+        return;
+      }
+
+      const request = body as ResponseRequest;
+      try {
+        sendSseHeaders(res);
+        // Avoid buffering: flush the headers immediately.
+        res.flushHeaders?.();
+        await service.handleResponseStream(res, request);
+      } catch (err) {
+        // Only reachable if headers weren't sent yet.
+        if (!res.headersSent) {
+          const code = err instanceof Error && (err as { code?: string }).code === 'validation_error'
+            ? 'validation_error' : 'internal_error';
+          const status = code === 'validation_error' ? 400 : 500;
+          sendJson(res, status, { error: err instanceof Error ? err.message : 'request failed', code });
+        }
+      }
+      return;
+    }
+
+    sendJson(res, 404, { error: 'not found', code: 'not_found' });
+  });
+}
+
+const isMainModule = import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('server.ts');
+if (isMainModule) {
+  const service = new ResponseService();
+  const server = createBackendServer(service);
+  server.listen(PORT, HOST, () => {
+    // eslint-disable-next-line no-console
+    console.log(`[backend] listening on http://${HOST}:${PORT} (configured=${service.isConfigured})`);
+  });
+
+  const shutdown = (signal: string) => {
+    // eslint-disable-next-line no-console
+    console.log(`[backend] ${signal} received, shutting down`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 5000).unref?.();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}
