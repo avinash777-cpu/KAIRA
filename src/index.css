@@ -1,0 +1,976 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Design tokens (single source of truth) ─────────────────────────────── */
+:root {
+  color-scheme: dark;
+
+  /* palette (color-only pass) */
+  --bg: #000000;
+  --bg-vignette: #050505;
+  --glass-fill-a: rgba(19, 19, 19, 0.42);
+  --glass-fill-b: rgba(7, 7, 7, 0.26);
+  --rim: 215 215 215;
+  --accent-teal: #19e3c0;
+  --accent-blue: #3b82f6;
+  --accent-amber: #ffa11f;
+  --accent-violet: #8b5cf6;
+  --text-1: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.88);
+  --text-3: rgba(255, 255, 255, 0.78);
+
+  /* surfaces */
+  --color-bg: #000000;
+  --color-bg-navy: #050505;
+  --color-surface: rgba(7, 7, 7, 0.62);
+  --color-surface-strong: rgba(5, 5, 5, 0.86);
+  --color-hairline: rgba(255, 255, 255, 0.12);
+  --color-hairline-strong: rgba(255, 255, 255, 0.2);
+
+  /* ink */
+  --color-ink: var(--text-1);
+  --color-ink-dim: var(--text-2);
+  --color-ink-faint: var(--text-3);
+
+  /* accents */
+  --color-accent-blue: var(--accent-blue);
+  --color-accent-violet: var(--accent-violet);
+  --color-accent-mint: var(--accent-teal);
+  --color-accent-amber: var(--accent-amber);
+  --color-accent-red: #ef4444;
+
+  /* legacy 3D-glow aliases (kept for shader-adjacent UI) */
+  --color-glow-blue: #7fb2ff;
+  --color-glow-amber: #ffa340;
+
+  /* ─── Liquid glass system ─────────────────────────────────────────────── */
+  --glass-fill-soft: rgba(19, 19, 19, 0.3);
+  --glass-fill: rgba(19, 19, 19, 0.42);
+  --glass-fill-strong: rgba(19, 19, 19, 0.55);
+  --glass-blur: 22px;
+  --glass-saturate: 150%;
+  --glass-border-top: rgba(255, 255, 255, 0.35);
+  --glass-border-bottom: rgba(255, 255, 255, 0.05);
+  --glass-highlight: rgba(255, 255, 255, 0.35);
+  --glass-shadow: 0 18px 48px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.35);
+  --glass-shadow-soft: 0 8px 28px rgba(0, 0, 0, 0.4);
+  --glass-scrim: rgba(7, 7, 7, 0.62);
+
+  /* radii */
+  --radius-sm: 14px;
+  --radius-panel: 22px;
+  --radius-lg: 28px;
+  --radius-pill: 999px;
+
+  /* type scale — viewport-fluid with hard floors (labels ≥10px, body ≥12px) */
+  --text-micro: clamp(10px, 0.66vw, 11px);
+  --text-label: clamp(10.5px, 0.74vw, 12px);
+  --text-body: clamp(12px, 0.86vw, 13.5px);
+  --text-title: clamp(13.5px, 1vw, 16px);
+  --text-display: clamp(18px, 1.7vw, 26px);
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* motion */
+  --dur-1: 160ms;
+  --dur-2: 320ms;
+  --dur-3: 600ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  /* layout — compact + fluid (drives the whole shell) */
+  --nav-width: 56px;
+  --nav-width-expanded: 190px;
+  --topbar-height: clamp(44px, 3.4vw, 54px);
+  --col-width: clamp(172px, 12.4vw, 220px);
+  --gutter: clamp(12px, 1.1vw, 18px);
+  --pad-panel: clamp(9px, 0.82vw, 14px);
+  --dock-height: clamp(104px, 9vw, 132px);
+
+  /* icon scale — independent of the layout root so icons stay legible */
+  --icon: clamp(15px, 1.15vw, 18px);
+  --icon-md: clamp(13px, 0.98vw, 15px);
+  --icon-sm: clamp(11px, 0.84vw, 13px);
+  --icon-xs: clamp(9px, 0.7vw, 11px);
+
+  /* ─── White neon system (tune here) ───────────────────────────────────── */
+  --neon-white: rgba(255, 255, 255, 0.95);
+  --neon-core: rgba(255, 255, 255, 0.85);
+  --neon-glow-near: rgba(255, 255, 255, 0.45);
+  --neon-glow-far: rgba(210, 210, 210, 0.14);
+  --glass-sheen: rgba(255, 255, 255, 0.07);
+  --text-glow: 0 0 6px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.5);
+  /* hover multiplier for rim + glow alpha (1 = base, 1.2 = +20%) */
+  --rim-boost: 1;
+
+  /* ─── Single-frame widget fit (tune --widget-scale alone) ─────────────── */
+  --widget-scale: 0.68;
+  --w-pad: clamp(7px, calc(12px * var(--widget-scale)), 12px);
+  --w-gap: clamp(6px, calc(12px * var(--widget-scale)), 12px);
+  --w-header-h: clamp(24px, calc(34px * var(--widget-scale)), 34px);
+  --w-title: max(10.5px, calc(var(--text-title) * var(--widget-scale)));
+  --w-body: max(11px, calc(var(--text-body) * var(--widget-scale)));
+  --w-label: max(10px, calc(var(--text-label) * var(--widget-scale)));
+  --w-micro: max(10px, calc(var(--text-micro) * var(--widget-scale)));
+  --w-value: max(13px, calc(var(--text-title) * var(--widget-scale)));
+  --w-temp: clamp(22px, calc(30px * var(--widget-scale)), 27px);
+  --w-icon: clamp(12px, calc(17px * var(--widget-scale)), 17px);
+  --w-icon-lg: clamp(15px, calc(26px * var(--widget-scale)), 26px);
+  --w-tile-icon: clamp(18px, calc(27px * var(--widget-scale)), 27px);
+  --w-tile-h: clamp(30px, calc(50px * var(--widget-scale)), 50px);
+  --w-row-h: clamp(30px, calc(46px * var(--widget-scale)), 46px);
+  --w-spark: clamp(16px, calc(26px * var(--widget-scale)), 26px);
+  --w-ring: clamp(44px, calc(68px * var(--widget-scale)), 68px);
+}
+
+/* Denser variant on shorter screens: smaller scale, secondary lines hidden. */
+@media (max-height: 770px) {
+  :root { --widget-scale: 0.6; }
+  .only-roomy { display: none !important; }
+}
+
+/* smooth hover fade for the specular sheen alpha */
+@property --sheen-a {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* smooth hover boost for the white neon rim + glow alpha (multiplier).
+   must inherit so ::before (rim) sees the element's hover value */
+@property --rim-boost {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@layer base {
+  /* Fluid root scale: layout + Tailwind spacing scale down with the viewport.
+     Text and icons use their own clamped tokens so they stay readable. */
+  html {
+    font-size: clamp(9px, 0.71vw, 16px);
+  }
+  html, body, #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    background:
+      radial-gradient(115% 100% at 50% 45%, rgba(0, 0, 0, 0) 38%, var(--bg-vignette) 100%),
+      var(--bg);
+    color: var(--color-ink);
+  }
+  /* No scrollbars anywhere in the dashboard (single-frame fit pass). */
+  * {
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-hairline-strong);
+  }
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent-blue);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --radius: 0.5rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+  }
+}
+
+@layer utilities {
+  .select-none {
+    user-select: none;
+  }
+}
+
+/* ─── Liquid glass surface ───────────────────────────────────────────────── */
+.panel,
+.glass-panel {
+  position: relative;
+  border-radius: var(--radius-panel);
+  background-color: transparent;
+  /* corner flares: light catching the top-left / bottom-right edge (drawn in the
+     panel background layer, below all widget content, so headers stay readable) */
+  --panel-flares:
+    radial-gradient(8px 8px at 7px 7px, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 100%),
+    radial-gradient(6px 6px at calc(100% - 5px) calc(100% - 5px), rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 100%);
+  /* layers, top to bottom:
+     1. corner flares      2. cursor sheen       3. top specular band (top 40%)
+     4. diagonal sheen band (30-45%)            5. smoked graphite fill */
+  background-image:
+    var(--panel-flares),
+    radial-gradient(
+      320px 260px at var(--sheen-x, 50%) var(--sheen-y, 0%),
+      rgba(255, 255, 255, var(--sheen-a)),
+      rgba(255, 255, 255, 0) 72%
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 40%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0) 30%, var(--glass-sheen) 38%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(135deg, var(--glass-fill-a) 0%, var(--glass-fill-b) 100%);
+  -webkit-backdrop-filter: blur(6px) saturate(150%) brightness(1.06);
+  backdrop-filter: blur(6px) saturate(150%) brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    inset 0 0 16px rgba(255, 255, 255, 0.08),
+    inset 0 -10px 20px -10px rgba(255, 255, 255, 0.08),
+    0 0 6px rgb(from var(--neon-glow-near) r g b / calc(alpha * var(--rim-boost))),
+    0 0 18px rgb(214 214 214 / calc(0.26 * var(--rim-boost))),
+    0 0 42px rgb(from var(--neon-glow-far) r g b / calc(alpha * var(--rim-boost))),
+    0 20px 50px rgba(0, 0, 0, 0.45);
+  isolation: isolate;
+  transition: --sheen-a var(--dur-2) var(--ease-out), --rim-boost 150ms ease-out;
+}
+
+/* thin white neon rim (brightest at the corners, static — no sweep).
+   Keeps the edge-refraction backdrop filter where supported. */
+.panel::before,
+.glass-panel::before,
+.glass-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  background-image: linear-gradient(
+    135deg,
+    rgb(from var(--neon-white) r g b / calc(alpha * var(--rim-boost))) 0%,
+    rgb(255 255 255 / calc(0.35 * var(--rim-boost))) 45%,
+    rgb(from var(--neon-core) r g b / calc(alpha * var(--rim-boost))) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Edge refraction: displace the backdrop behind the rim (Chromium). */
+@supports (backdrop-filter: url(#lg-refract)) or (-webkit-backdrop-filter: url(#lg-refract)) {
+  .panel::before,
+  .glass-panel::before,
+  .glass-bar::before {
+    -webkit-backdrop-filter: blur(1.2px) url(#lg-refract);
+    backdrop-filter: blur(1.2px) url(#lg-refract);
+  }
+}
+
+/* Light grain (≈3%) so large glass areas never look like flat plastic. */
+.panel::after,
+.glass-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  opacity: 0.02;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.glass-panel:hover,
+.panel:hover {
+  --sheen-a: 0.16;
+  /* rim + glow alpha +20%, same duration */
+  --rim-boost: 1.2;
+}
+
+/* Nested tiles: light fill + thin white rim + faint top highlight — no glow. */
+.glass-inset {
+  border-radius: var(--radius-sm);
+  background-color: rgba(255, 255, 255, 0.03);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Reduced effects: no flares, a single 8px glow only. */
+html[data-fx="off"] .glass-panel,
+html[data-fx="off"] .panel {
+  --panel-flares: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 0 8px rgba(255, 255, 255, 0.45),
+    0 20px 50px rgba(0, 0, 0, 0.45);
+}
+html[data-fx="off"] .glass-bar {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 0 8px rgba(255, 255, 255, 0.45),
+    0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.glass-chip {
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-fill-strong);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow-soft);
+}
+
+/* Full-bleed bars (top bar, sidebar, dock): same smoked graphite glass and
+   white neon rim as the widgets (static — no sweep). */
+.glass-bar {
+  position: relative;
+  background-color: transparent;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 40%),
+    linear-gradient(135deg, var(--glass-fill-a) 0%, var(--glass-fill-b) 100%);
+  -webkit-backdrop-filter: blur(6px) saturate(150%) brightness(1.06);
+  backdrop-filter: blur(6px) saturate(150%) brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    inset 0 0 16px rgba(255, 255, 255, 0.08),
+    0 0 6px rgb(from var(--neon-glow-near) r g b / calc(alpha * var(--rim-boost))),
+    0 0 18px rgb(214 214 214 / calc(0.26 * var(--rim-boost))),
+    0 0 42px rgb(from var(--neon-glow-far) r g b / calc(alpha * var(--rim-boost))),
+    0 20px 50px rgba(0, 0, 0, 0.45);
+  isolation: isolate;
+}
+
+/* ─── Monochrome galaxy atmosphere (behind all glass; no grid or mesh) ───── */
+.ambient-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ambient-cloud {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+/* Overlapping soft nebulae: layered radial gradients produce irregular
+   density variation without visible edges, bands or repeating structure. */
+.ambient-cloud--a {
+  background-image:
+    radial-gradient(38% 32% at 22% 30%, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(26% 24% at 35% 23%, rgba(208, 208, 208, 0.045) 0%, rgba(208, 208, 208, 0) 70%),
+    radial-gradient(30% 28% at 16% 43%, rgba(128, 128, 128, 0.055) 0%, rgba(128, 128, 128, 0) 74%);
+  animation: galaxy-drift-a 190s ease-in-out infinite;
+}
+.ambient-cloud--b {
+  background-image:
+    radial-gradient(34% 42% at 78% 64%, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 74%),
+    radial-gradient(24% 30% at 88% 52%, rgba(195, 195, 195, 0.045) 0%, rgba(195, 195, 195, 0) 72%),
+    radial-gradient(30% 24% at 67% 76%, rgba(108, 108, 108, 0.05) 0%, rgba(108, 108, 108, 0) 74%);
+  animation: galaxy-drift-b 230s ease-in-out infinite;
+}
+.ambient-cloud--c {
+  background-image:
+    radial-gradient(30% 26% at 72% 18%, rgba(238, 238, 238, 0.04) 0%, rgba(238, 238, 238, 0) 70%),
+    radial-gradient(40% 32% at 85% 29%, rgba(140, 140, 140, 0.05) 0%, rgba(140, 140, 140, 0) 76%);
+  animation: galaxy-drift-c 270s ease-in-out infinite;
+}
+.ambient-cloud--d {
+  background-image:
+    radial-gradient(36% 28% at 32% 82%, rgba(176, 176, 176, 0.035) 0%, rgba(176, 176, 176, 0) 72%),
+    radial-gradient(22% 20% at 22% 70%, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 70%);
+  animation: galaxy-drift-d 310s ease-in-out infinite;
+}
+@keyframes galaxy-drift-a {
+  0%, 100% { transform: translate3d(-1.5%, -1%, 0) scale(1.03); }
+  50% { transform: translate3d(1.5%, 1.2%, 0) scale(1.07); }
+}
+@keyframes galaxy-drift-b {
+  0%, 100% { transform: translate3d(1.2%, 1.5%, 0) scale(1.05); }
+  50% { transform: translate3d(-1.5%, -1.2%, 0) scale(1.01); }
+}
+@keyframes galaxy-drift-c {
+  0%, 100% { transform: translate3d(1%, -1.2%, 0) scale(1.02); }
+  50% { transform: translate3d(-1.2%, 1%, 0) scale(1.06); }
+}
+@keyframes galaxy-drift-d {
+  0%, 100% { transform: translate3d(-1%, 1.2%, 0) scale(1.04); }
+  50% { transform: translate3d(1.4%, -1%, 0) scale(1); }
+}
+
+/* ─── App shell (grid: top bar / body / dock band) ───────────────────────── */
+.app-shell {
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--topbar-height) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  width: 100%;
+}
+.app-shell > * {
+  min-width: 0;
+}
+.app-body {
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+.app-body > * {
+  min-height: 0;
+}
+/* Sidebar flag (App.jsx SHOW_SIDEBAR). When off, the nav track and its gutter
+   are removed and both side zones keep the same width, so the core column is
+   exactly centred on the window. Restoring the rail brings its track back. */
+.app-body[data-sidebar="off"] {
+  grid-template-columns: var(--col-width) minmax(0, 1fr) var(--col-width);
+}
+.app-body[data-sidebar="on"] {
+  grid-template-columns: var(--nav-width) var(--col-width) minmax(0, 1fr) var(--col-width);
+}
+/* Widget columns size to their content — everything must fit one frame
+   without stretching widgets or creating scroll. */
+.widget-col {
+  display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: var(--w-gap);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.widget-col > * {
+  min-height: 0;
+}
+.core-zone {
+  position: relative;
+}
+/* Soft edge fade for particles only — the platform rings fill nearly the
+   whole cell, so the mask must start fading only at the outermost edge. */
+.core-canvas {
+  /* soft radial edge-fade (last 6% of the zone radius): the composition fades
+     out before the canvas bounds, so nothing ends in a straight cut line. */
+  -webkit-mask-image: radial-gradient(circle closest-side at 50% 50%, #000 94%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side at 50% 50%, #000 94%, transparent 100%);
+}
+/* Mode bar floats over the core (no dock row): centered at the bottom with a
+   16px margin, so the core zone extends down behind it. */
+.dock-band {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--gutter));
+  min-height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.dock-band > * {
+  pointer-events: auto;
+  flex: 0 0 auto;
+}
+
+/* ─── Type utilities ──────────────────────────────────────────────────────
+   Size/weight/leading only — never color — so color utilities still win. */
+.t-micro {
+  font-size: var(--text-micro);
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+}
+.t-label {
+  font-size: var(--text-label);
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+}
+.t-body {
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+.t-title {
+  font-size: var(--text-title);
+  line-height: 1.35;
+  font-weight: 600;
+  text-shadow: var(--text-glow);
+}
+.t-display {
+  font-size: var(--text-display);
+  line-height: 1.08;
+  font-weight: 800;
+  text-shadow: var(--text-glow);
+}
+/* small labels: one weight step up (utilities can still override) */
+@layer components {
+  .t-micro,
+  .t-label {
+    font-weight: 500;
+  }
+}
+/* titles: white neon text glow, one weight step heavier */
+.neon-text {
+  font-weight: 700;
+  text-shadow: var(--text-glow);
+}
+/* status text: faint glow in its own accent color (40%) + dark shadow */
+.status-glow {
+  text-shadow:
+    0 0 8px color-mix(in srgb, currentColor 40%, transparent),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+/* accent-colored text: faint matching glow at 40% */
+[class~="text-[#34E3A0]"],
+[class~="text-[#19E3C0]"],
+[class~="text-[#3B82F6]"],
+[class~="text-[#FFA11F]"],
+[class~="text-[#EF4444]"],
+[class~="text-[#8FB4FF]"] {
+  text-shadow:
+    0 0 8px color-mix(in srgb, currentColor 40%, transparent),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+/* accent progress bars / indicators: matching 8px glow */
+[class~="bg-[#34E3A0]"] { box-shadow: 0 0 8px rgba(52, 227, 160, 0.45); }
+[class~="bg-[#19E3C0]"] { box-shadow: 0 0 8px rgba(25, 227, 192, 0.45); }
+[class~="bg-[#3B82F6]"] { box-shadow: 0 0 8px rgba(59, 130, 246, 0.45); }
+[class~="bg-[#FFA11F]"] { box-shadow: 0 0 8px rgba(255, 161, 31, 0.45); }
+[class~="bg-[#EF4444]"] { box-shadow: 0 0 8px rgba(239, 68, 68, 0.45); }
+/* search bar: white neon outline + soft white glow */
+.neon-input {
+  background-image: linear-gradient(135deg, var(--glass-fill-a) 0%, var(--glass-fill-b) 100%);
+  border: 1.25px solid rgba(255, 255, 255, 0.6);
+  box-shadow:
+    0 0 6px var(--neon-glow-near),
+    0 0 18px rgba(214, 214, 214, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.neon-input:focus {
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 0 8px rgba(255, 255, 255, 0.6),
+    0 0 22px rgba(214, 214, 214, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.t-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* AA mitigation on clearer glass: a 1px dark shadow under small text,
+   instead of dark background boxes. */
+.t-micro,
+.t-label,
+.widget-state {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+/* Icons keep a fixed, readable size regardless of the layout root scale. */
+svg.lucide.w-4 { width: var(--icon); height: var(--icon); }
+svg.lucide.w-3\.5 { width: var(--icon-md); height: var(--icon-md); }
+svg.lucide.w-3 { width: var(--icon-sm); height: var(--icon-sm); }
+svg.lucide.w-2\.5 { width: var(--icon-xs); height: var(--icon-xs); }
+
+/* Icons: full white with a soft white drop-shadow glow.
+   Accent-colored icons (own text-* class or inline style) keep their color. */
+svg.lucide { filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.45)); }
+svg.lucide:not([class*="text-"]) { color: #fff; }
+
+/* ─── Micro-motion utilities ─────────────────────────────────────────────── */
+.hover-lift {
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.hover-lift:hover {
+  transform: translateY(-2px);
+}
+.press {
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.press:active {
+  transform: scale(0.965);
+}
+.anim-rise {
+  animation: rise var(--dur-3) var(--ease-out) both;
+}
+
+/* ─── Responsible transparency fallback ──────────────────────────────────── */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .panel,
+  .glass-panel,
+  .glass-chip,
+  .nav-rail,
+  .topbar-glass {
+    background-color: rgba(8, 8, 9, 0.95) !important;
+    background-image: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .panel,
+  .glass-panel {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .panel,
+  .glass-panel {
+    background-color: rgba(8, 8, 9, 0.92);
+    background-image: none;
+  }
+}
+
+/* Subtle dark tint behind faint text that sits directly on glass. */
+.ink-tint {
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.75),
+    0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+/* ─── Night shift / dim display (single honest toggle) ───────────────────── */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background-color: rgba(0, 0, 0, 0.2);
+  background-image: linear-gradient(rgba(255, 168, 76, 0.1), rgba(255, 168, 76, 0.1));
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+html.night-shift body::after {
+  opacity: 1;
+}
+
+/* ─── Ambient CSS layers (behind WebGL canvas) ───────────────────────────── */
+.starfield {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--star-tone, #fff);
+  opacity: var(--star-opacity, 0.55);
+  animation: twinkle var(--star-dur, 7s) ease-in-out infinite;
+  animation-delay: var(--star-delay, 0s);
+}
+
+/* ─── Widget states ──────────────────────────────────────────────────────── */
+.widget-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem 1rem 1.25rem;
+  color: var(--color-ink-dim);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.widget-state--error { color: var(--color-accent-red); }
+.widget-state--empty { color: var(--color-ink-faint); }
+
+.widget-skeleton {
+  height: 0.6rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(247,250,255,0.06) 25%, rgba(247,250,255,0.12) 50%, rgba(247,250,255,0.06) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  margin: 0.45rem 1rem;
+}
+
+/* ─── Single-frame widget fit utilities ──────────────────────────────────── */
+/* Every metric below is driven by --widget-scale (see :root). */
+.w-title { font-size: var(--w-title); }
+.w-body { font-size: var(--w-body); }
+.w-label { font-size: var(--w-label); }
+.w-micro { font-size: var(--w-micro); }
+.w-value { font-size: var(--w-value); }
+.w-temp { font-size: var(--w-temp); }
+.w-header { height: var(--w-header-h); }
+.wi { width: var(--w-icon); height: var(--w-icon); }
+.wi-lg { width: var(--w-icon-lg); height: var(--w-icon-lg); }
+
+.clamp-1, .clamp-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.clamp-1 { -webkit-line-clamp: 1; }
+.clamp-2 { -webkit-line-clamp: 2; }
+
+/* Info icon tooltip — the long honest notes live here, not in the layout. */
+.info-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: rgba(255, 255, 255, 0.78);
+  cursor: help;
+}
+.info-tip:hover, .info-tip:focus-visible { color: #fff; }
+.info-tip__bubble {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: 190px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(7, 7, 8, 0.95);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: var(--w-micro);
+  line-height: 1.45;
+  text-align: left;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  /* display:none (not opacity) so the hidden bubble never contributes to
+     scrollable overflow inside widgets that clip their content. */
+  display: none;
+  pointer-events: none;
+}
+.info-tip:hover .info-tip__bubble,
+.info-tip:focus-visible .info-tip__bubble {
+  display: block;
+  transform: none;
+}
+
+/* Widget empty/error states use the compact padding too. */
+.widget-secondary .widget-state {
+  padding: var(--w-pad);
+  gap: calc(var(--w-pad) * 0.5);
+  font-size: var(--w-micro);
+}
+
+/* ─── Mode emphasis ──────────────────────────────────────────────────────── */
+[data-mode="focus"] .widget-secondary { opacity: 0.35; transition: opacity 0.4s; }
+[data-mode="gaming"] .widget-tasks { box-shadow: 0 0 0 1px rgba(140, 190, 255, 0.28), inset 0 0 24px rgba(0,0,0,0.35), 0 0 24px rgba(140, 190, 255, 0.1); }
+[data-mode="study"] .widget-study { box-shadow: 0 0 0 1px rgba(140, 190, 255, 0.28), inset 0 0 24px rgba(0,0,0,0.35), 0 0 24px rgba(140, 190, 255, 0.1); }
+[data-mode="developer"] .widget-developer { box-shadow: 0 0 0 1px rgba(140, 190, 255, 0.28), inset 0 0 24px rgba(0,0,0,0.35), 0 0 24px rgba(140, 190, 255, 0.1); }
+[data-mode="automation"] .widget-tasks { box-shadow: 0 0 0 1px rgba(140, 190, 255, 0.28), inset 0 0 24px rgba(0,0,0,0.35), 0 0 24px rgba(140, 190, 255, 0.1); }
+[data-mode="research"] .widget-map { box-shadow: 0 0 0 1px rgba(140, 190, 255, 0.28), inset 0 0 24px rgba(0,0,0,0.35), 0 0 24px rgba(140, 190, 255, 0.1); }
+
+/* ─── Sidebar icon rail: 56px by default, expands as an overlay ──────────── */
+.nav-rail {
+  width: var(--nav-width);
+  overflow: hidden;
+  position: relative;
+  z-index: 30;
+  transition: width var(--dur-2) var(--ease-out);
+}
+.nav-rail[data-expanded="true"] {
+  width: var(--nav-width-expanded);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 10px 40px rgba(0, 0, 0, 0.5);
+}
+.nav-rail[data-expanded="false"] .nav-label,
+.nav-rail[data-expanded="false"] .nav-section-title,
+.nav-rail[data-expanded="false"] .nav-wordmark,
+.nav-rail[data-expanded="false"] .waveform,
+.nav-rail[data-expanded="false"] .lang-row,
+.nav-rail[data-expanded="false"] .voice-label {
+  display: none;
+}
+.nav-rail[data-expanded="false"] .nav-item {
+  justify-content: center;
+  gap: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+.nav-rail[data-expanded="false"] .voice-section button {
+  justify-content: center;
+  gap: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+.voice-dot {
+  display: none;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6B7280;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7);
+}
+.voice-dot--on {
+  background: #34E3A0;
+  box-shadow: 0 0 7px #34E3A0, 0 0 0 2px rgba(0, 0, 0, 0.7);
+}
+.nav-rail[data-expanded="false"] .voice-dot {
+  display: block;
+}
+
+/* ─── Command palette ────────────────────────────────────────────────────── */
+.command-palette {
+  animation: paletteIn 140ms ease-out;
+}
+html[data-fx="off"] .command-palette {
+  animation: none;
+}
+
+/* ─── Reduced motion ─────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .command-palette {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .hover-lift:hover {
+    transform: none;
+  }
+}
+
+/* ─── Keyframes ──────────────────────────────────────────────────────────── */
+@keyframes paletteIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes twinkle {
+  0%, 100% { opacity: calc(var(--star-opacity, 0.55) * 0.4); }
+  50% { opacity: var(--star-opacity, 0.55); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.05); }
+}
+
+@keyframes glow {
+  0% { opacity: 0.4; box-shadow: 0 0 20px rgba(107, 237, 255, 0.4); }
+  100% { opacity: 0.9; box-shadow: 0 0 40px rgba(107, 237, 255, 0.9); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12px); }
+}
+
+@keyframes waveform {
+  0% { height: 4px; }
+  50% { height: 10px; }
+  100% { height: 4px; }
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes corePulse {
+  0%, 100% { opacity: 0.5; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+@keyframes trackDrift {
+  0% { transform: translate(0, 0); opacity: 0.5; }
+  100% { transform: translate(18px, -12px); opacity: 1; }
+}
+
+@keyframes rise {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ripple {
+  0% { transform: scale(0.6); opacity: 0.5; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
