@@ -211,6 +211,13 @@ async function startMic(): Promise<boolean> {
     return startPromise;
   }
 
+  // Missing on insecure origins and in test environments.
+  if (!navigator.mediaDevices?.getUserMedia) {
+    setError('Microphone is not available in this browser');
+    console.warn('[KAIRA voice] Mic: microphone API not available');
+    return false;
+  }
+
   startPromise = (async () => {
     setMicState('starting');
     setError(null);
