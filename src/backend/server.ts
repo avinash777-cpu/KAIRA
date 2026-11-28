@@ -20,6 +20,7 @@ dotenv.config({ path: new URL('../../.env', import.meta.url) });
 import { createServer, type Server as HttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { ResponseService } from './responseService';
 import { BackendConfig, ResponseRequest } from './types';
+import { getSystemMetrics } from './systemMetrics';
 import {
   TtsRateLimiter,
   TtsService,
@@ -30,7 +31,7 @@ import { SttService, SttNotConfiguredError, SttProviderError, SttTimeoutError, S
 import type { SttResult } from './sttService';
 
 const PORT = Number(process.env.PORT || 8787);
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = process.env.HOST || '127.0.0.1';
 
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '*';
 
@@ -175,6 +176,17 @@ export function createBackendServer(
       return;
     }
 
+    // System metrics for the System Core widget.
+    if (path === '/v1/system-metrics' && method === 'GET') {
+      try {
+        const metrics = await getSystemMetrics();
+        sendJson(res, 200, metrics);
+      } catch {
+        sendJson(res, 500, { error: 'system metrics unavailable', code: 'system_metrics_unavailable' });
+      }
+      return;
+    }
+
     // Text-to-speech: streamed MP3 bytes synthesized in memory.
     if ((path === '/v1/tts' || path === '/api/tts') && method === 'POST') {
       const clientKey = req.socket.remoteAddress ?? 'unknown';
@@ -308,6 +320,18 @@ const isMainModule = import.meta.url === `file://${process.argv[1]}` || process.
 if (isMainModule) {
   const service = new ResponseService();
   const server = createBackendServer(service);
+
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE') {
+      // eslint-disable-next-line no-console
+      console.error(`[backend] port ${PORT} on ${HOST} is already in use. Another backend instance may be running.`);
+    } else {
+      // eslint-disable-next-line no-console
+      console.error(`[backend] failed to start on ${HOST}:${PORT}: ${err.message}`);
+    }
+    process.exit(1);
+  });
+
   server.listen(PORT, HOST, () => {
     // eslint-disable-next-line no-console
     console.log(`[backend] listening on http://${HOST}:${PORT} (configured=${service.isConfigured})`);
