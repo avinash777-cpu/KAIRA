@@ -14,6 +14,7 @@ import "@fontsource/orbitron/900.css";
 import "@fontsource/share-tech-mono/400.css";
 import { coreCircleFromRect } from "../hud/hudLayout";
 import { fetchWeather } from "../services/weather";
+import "../widgets/hudw-tokens.css";
 import "./WeatherWidget.css";
 
 export const WEATHER_GLOW = true;
@@ -68,15 +69,6 @@ function distanceToRect(circle, rect) {
   const nx = clamp(circle.cx, rect.left, rect.left + rect.width);
   const ny = clamp(circle.cy, rect.top, rect.top + rect.height);
   return Math.hypot(circle.cx - nx, circle.cy - ny);
-}
-
-function overlaps(a, b) {
-  return (
-    a.left < b.left + b.width &&
-    a.left + a.width > b.left &&
-    a.top < b.top + b.height &&
-    a.top + a.height > b.top
-  );
 }
 
 function measureRect(element) {
@@ -348,82 +340,52 @@ function WeatherWidgetInner() {
     measured: false,
   }));
 
-  // Widest width (<= 600) whose full rectangle clears the visible core ring by
-  // WEATHER_GAP_PX, mounted flush in the top-left corner: left = the corner
-  // offset, top = the bottom edge of the top bar. Width shrinks if the clock
-  // would be hit; if even the minimum cannot clear the ring, the minimum is
-  // kept and the measured deficit is exposed for reporting.
+  // The shared token owns the width; this hook only measures the rendered
+  // rectangle, pins it under the top bar, and reports the core clearance.
   useLayoutEffect(() => {
     const compute = () => {
       if (typeof document === "undefined") return;
       const coreElement = document.querySelector('[data-region="core"]');
       const leftElement = document.querySelector('[data-region="left"]');
-      const clockElement = document.querySelector('[data-testid="kaira-clock"]');
       const topbarElement = document.querySelector('[data-region="topbar"]');
+      const element = widgetRef.current;
 
       const coreRect = measureRect(coreElement);
       const leftRect = measureRect(leftElement);
-      if (!coreRect || !leftRect) return;
+      const selfRect = measureRect(element);
+      if (!coreRect || !leftRect || !selfRect) return;
 
       const circle = coreCircleFromRect(coreRect);
       if (!(circle.r > 0)) return;
 
-      const clockRect = measureRect(clockElement);
       const topbarRect = measureRect(topbarElement);
       const left = UI_CORNER_OFFSET_PX;
       const top =
         (topbarRect ? topbarRect.top + topbarRect.height : 0) + UI_CORNER_OFFSET_PX;
 
-      const rectFor = (width) => ({
-        left,
-        top,
-        width,
-        height: width * WEATHER_ART_ASPECT,
-      });
-      const clearsCore = (rect) => distanceToRect(circle, rect) - circle.r >= WEATHER_GAP_PX;
-      const hitsClock = (rect) => (clockRect ? overlaps(rect, clockRect) : false);
-
-      let width = WEATHER_MIN_WIDTH_PX;
-      let meetsCoreGap = false;
-      for (let w = WEATHER_MAX_WIDTH_PX; w >= WEATHER_MIN_WIDTH_PX; w -= 1) {
-        const rect = rectFor(w);
-        if (!clearsCore(rect) || hitsClock(rect)) continue;
-        width = w;
-        meetsCoreGap = true;
-        break;
-      }
-
-      let reducedForClock = false;
-      if (!meetsCoreGap) {
-        width = WEATHER_MIN_WIDTH_PX;
-        while (width > 0 && hitsClock(rectFor(width))) {
-          width -= 1;
-          reducedForClock = true;
-        }
-      }
-
-      const rect = rectFor(width);
+      const width = selfRect.width;
+      const height = selfRect.height;
+      const rect = { left, top, width, height };
       const clearance = distanceToRect(circle, rect) - circle.r;
+      const meetsCoreGap = clearance >= WEATHER_GAP_PX;
+
       const next = {
         left,
         top,
         width,
-        height: rect.height,
+        height,
         clearance,
         deficit: Math.max(0, WEATHER_GAP_PX - clearance),
         meetsCoreGap,
-        reducedForClock,
+        reducedForClock: false,
         measured: true,
       };
 
       // Apply before paint so the sibling wire measures final geometry on the
       // same commit instead of waiting for a ResizeObserver notification.
-      const element = widgetRef.current;
       if (element instanceof HTMLElement) {
         element.style.left = `${next.left}px`;
         element.style.top = `${next.top}px`;
-        element.style.width = `${next.width}px`;
-        element.style.height = `${next.height}px`;
         element.style.visibility = "visible";
       }
 
@@ -431,9 +393,8 @@ function WeatherWidgetInner() {
         prev.measured &&
         Math.abs(prev.left - next.left) < 0.5 &&
         Math.abs(prev.top - next.top) < 0.5 &&
-        prev.width === next.width &&
+        Math.abs(prev.width - next.width) < 0.5 &&
         prev.meetsCoreGap === next.meetsCoreGap &&
-        prev.reducedForClock === next.reducedForClock &&
         Math.abs(prev.clearance - next.clearance) < 0.01
           ? prev
           : next,
@@ -447,12 +408,11 @@ function WeatherWidgetInner() {
       observer = new ResizeObserver(compute);
       const coreElement = document.querySelector('[data-region="core"]');
       const leftElement = document.querySelector('[data-region="left"]');
-      const clockElement = document.querySelector('[data-testid="kaira-clock"]');
       const topbarElement = document.querySelector('[data-region="topbar"]');
       if (coreElement instanceof Element) observer.observe(coreElement);
       if (leftElement instanceof Element) observer.observe(leftElement);
-      if (clockElement instanceof Element) observer.observe(clockElement);
       if (topbarElement instanceof Element) observer.observe(topbarElement);
+      if (widgetRef.current instanceof Element) observer.observe(widgetRef.current);
     }
 
     return () => {
@@ -481,8 +441,6 @@ function WeatherWidgetInner() {
       style={{
         left: `${layout.left}px`,
         top: `${layout.top}px`,
-        width: `${layout.width}px`,
-        height: `${layout.height}px`,
         visibility: layout.measured ? "visible" : "hidden",
       }}
     >

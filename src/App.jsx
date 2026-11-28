@@ -48,6 +48,7 @@ import { useVoiceStateLabel } from "./voice2/session/useVoiceStateLabel";
 import { VoiceDebugPanel } from "./voice2/VoiceDebugPanel";
 import { ClockWidget } from "./components/ClockWidget";
 import { WeatherWidget } from "./components/WeatherWidget";
+import { SystemCore } from "./widgets/SystemCore/SystemCore";
 import { CoreWire } from "./components/CoreWire";
 import { startCoreVisual } from "./voice2/session/CoreVisual";
 
@@ -998,6 +999,7 @@ export default function App() {
         {SHOW_SIDEBAR && <LeftNav view={view} />}
         <div data-region="left" className="widget-col widget-col--left utility-column">
           <WeatherWidget />
+          <SystemCore />
         </div>
         <div data-region="core" className="core-zone relative min-h-0 min-w-0 overflow-hidden">
           <AICore3D

@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import "@fontsource/bodoni-moda/500.css";
 import "@fontsource/montserrat/600.css";
 import "@fontsource/share-tech-mono/400.css";
 import { coreCircleFromRect } from "../hud/hudLayout";
 import { HUD_GAP } from "../hud/hudConstants";
 import { UI_CORNER_OFFSET_PX } from "./WeatherWidget";
+import "../widgets/hudw-tokens.css";
 import "./ClockWidget.css";
 
 export const CLOCK_OFFSET_PX = 24;
@@ -182,18 +183,22 @@ export function ClockWidget() {
     };
   }, []);
 
-  // Widest width (<= 290) that clears the visible core ring, aligned to the
-  // left widget column; falls back to hiding caption then labels if needed.
-  useEffect(() => {
+  // The shared token owns the width; this effect measures it, picks the
+  // weekday type size, and reports the core clearance. It only hides the
+  // caption/labels if the measured block cannot clear the ring.
+  useLayoutEffect(() => {
     const letters = clock.weekday.length;
 
     const compute = () => {
       const vh = window.innerHeight;
       const coreEl = document.querySelector('[data-region="core"]');
       const leftEl = document.querySelector('[data-region="left"]');
-      if (!coreEl || !leftEl) return;
+      const selfEl = document.querySelector('[data-testid="kaira-clock"]');
+      if (!coreEl || !leftEl || !selfEl) return;
       const cr = coreEl.getBoundingClientRect();
       if (cr.width <= 0 || cr.height <= 0) return;
+      const sr = selfEl.getBoundingClientRect();
+      if (sr.width <= 0) return;
 
       const circle = coreCircleFromRect({
         left: cr.left,
@@ -202,47 +207,26 @@ export function ClockWidget() {
         height: cr.height,
       });
       const left = UI_CORNER_OFFSET_PX;
+      const width = sr.width;
 
-      const fits = (width, showCaption, showLabels) => {
+      const fits = (showCaption, showLabels) => {
         const height = blockHeight(width, letters, showCaption, showLabels);
         const rect = { left, top: vh - UI_CORNER_OFFSET_PX - height, width, height };
         return distanceToRect(circle, rect) - circle.r >= HUD_GAP;
       };
 
-      let width = CLOCK_MIN_WIDTH;
       let hideCaption = false;
       let hideLabels = false;
-      let meetsCoreGap = false;
-
-      for (let w = CLOCK_MAX_WIDTH; w >= CLOCK_MIN_WIDTH; w -= 1) {
-        if (fits(w, true, true)) {
-          width = w;
-          meetsCoreGap = true;
-          break;
-        }
-      }
+      let meetsCoreGap = fits(true, true);
       if (!meetsCoreGap) {
         hideCaption = true;
-        for (let w = CLOCK_MAX_WIDTH; w >= CLOCK_MIN_WIDTH; w -= 1) {
-          if (fits(w, false, true)) {
-            width = w;
-            meetsCoreGap = true;
-            break;
-          }
-        }
+        meetsCoreGap = fits(false, true);
       }
       if (!meetsCoreGap) {
         hideLabels = true;
-        for (let w = CLOCK_MAX_WIDTH; w >= CLOCK_MIN_WIDTH; w -= 1) {
-          if (fits(w, false, false)) {
-            width = w;
-            meetsCoreGap = true;
-            break;
-          }
-        }
+        meetsCoreGap = fits(false, false);
       }
       if (!meetsCoreGap) {
-        width = CLOCK_MIN_WIDTH;
         hideCaption = true;
         hideLabels = true;
       }
@@ -254,7 +238,7 @@ export function ClockWidget() {
 
       setLayout((prev) => {
         if (
-          prev.width === width &&
+          Math.abs(prev.width - width) < 0.5 &&
           Math.abs(prev.left - left) < 0.5 &&
           prev.hideCaption === hideCaption &&
           prev.hideLabels === hideLabels &&
@@ -272,9 +256,11 @@ export function ClockWidget() {
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(compute) : null;
     const coreEl = document.querySelector('[data-region="core"]');
     const leftEl = document.querySelector('[data-region="left"]');
+    const selfEl = document.querySelector('[data-testid="kaira-clock"]');
     if (ro) {
       if (coreEl) ro.observe(coreEl);
       if (leftEl) ro.observe(leftEl);
+      if (selfEl) ro.observe(selfEl);
     }
     return () => {
       window.removeEventListener("resize", compute);
@@ -302,7 +288,6 @@ export function ClockWidget() {
       style={{
         left: `${layout.left}px`,
         bottom: `${UI_CORNER_OFFSET_PX}px`,
-        width: `${layout.width}px`,
       }}
     >
       <div

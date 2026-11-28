@@ -5,6 +5,8 @@
   overflow: visible;
   pointer-events: none;
   user-select: none;
+  width: var(--hudw-widget-w);
+  aspect-ratio: 600 / 372;
 }
 
 /* The HUD owns the only core leader wire while its chatbox is mounted. */

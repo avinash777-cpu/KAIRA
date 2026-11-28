@@ -1,0 +1,110 @@
+.hudw-panel {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--hudw-panel-aspect, 1840 / 1136);
+  container-type: inline-size;
+  --hudw-black: #000;
+  --hudw-bg: #050505;
+  --hudw-white: #fff;
+  --hudw-ink: #fff;
+  --hudw-ink-dim: #a8a8a8;
+  --hudw-ink-faint: #8d8d8d;
+  --hudw-line: rgba(255, 255, 255, 0.35);
+  --hudw-line-dim: rgba(255, 255, 255, 0.14);
+  --hudw-grid-dot: rgba(255, 255, 255, 0.22);
+  --hudw-track: #2c2c2c;
+  --hudw-coral: #ff6b5e;
+  --hudw-font-display: "Orbitron", sans-serif;
+  --hudw-font-data: "Share Tech Mono", monospace;
+  color: var(--hudw-ink);
+  font-family: var(--hudw-font-data);
+  user-select: none;
+  pointer-events: none;
+}
+
+.hudw-panel__frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.hudw-panel__body {
+  fill: var(--hudw-bg);
+}
+
+.hudw-panel__outer {
+  fill: none;
+  stroke: var(--hudw-white);
+  stroke-width: 7;
+}
+
+.hudw-panel__inner {
+  fill: none;
+  stroke: var(--hudw-white);
+  stroke-width: 2.5;
+  opacity: 0.85;
+}
+
+.hudw-panel__dot {
+  fill: var(--hudw-grid-dot);
+}
+
+.hudw-panel__top-slashes line,
+.hudw-panel__bottom-slashes line {
+  stroke: var(--hudw-white);
+  stroke-width: 7;
+}
+
+.hudw-panel__rule {
+  stroke: var(--hudw-white);
+  stroke-width: 4;
+}
+
+.hudw-panel__tab-segments rect,
+.hudw-panel__vents rect,
+.hudw-panel__rivets rect {
+  fill: var(--hudw-white);
+}
+
+.hudw-panel__tab {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 50%;
+  height: 8%;
+  background: var(--hudw-white);
+  clip-path: polygon(0 0, 90% 0, 100% 100%, 0 100%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  box-sizing: border-box;
+}
+
+.hudw-panel[data-title-side="right"] .hudw-panel__tab {
+  left: auto;
+  right: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 10% 100%);
+  justify-content: flex-end;
+}
+
+.hudw-panel__title {
+  position: static;
+  font-family: var(--hudw-font-display);
+  font-weight: 900;
+  font-size: 3.7cqw;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  color: #000;
+  white-space: nowrap;
+  margin: 0;
+}
+
+.hudw-panel__content {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}

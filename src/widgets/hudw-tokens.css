@@ -1,0 +1,11 @@
+/*
+ * Shared HUD widget sizing tokens.
+ *
+ * Every HUD widget — Weather, System Core, Clock, and the future Net Intercept,
+ * Agent Cortex, Airspace, and Global Grid — MUST use these tokens for its width
+ * and the vertical gap so the left column stays aligned and evenly spaced.
+ */
+:root {
+  --hudw-widget-w: clamp(260px, 20vw, 440px);
+  --hudw-widget-gap: clamp(12px, 1.15vw, 20px);
+}
