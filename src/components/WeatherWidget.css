@@ -5,7 +5,6 @@
   overflow: visible;
   pointer-events: none;
   user-select: none;
-  width: var(--hudw-widget-w);
   aspect-ratio: 600 / 372;
 }
 

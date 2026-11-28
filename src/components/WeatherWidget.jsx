@@ -327,12 +327,26 @@ function WeatherWidgetInner() {
   const dotId = `weather-dots-${uid}`;
   const sectorId = `weather-sector-${uid}`;
 
+  // Recompute scale on resize
+  useEffect(() => {
+    const onResize = () => {
+      const val = Math.min(window.innerWidth / 1680, window.innerHeight / 962);
+      setS(Math.max(0.7, Math.min(1.15, val)));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
   const widgetRef = useRef(null);
+  const [s, setS] = useState(() => {
+    const val = Math.min(window.innerWidth / 1680, window.innerHeight / 962);
+    return Math.max(0.7, Math.min(1.15, val));
+  });
   const [layout, setLayout] = useState(() => ({
     left: 0,
     top: 0,
-    width: WEATHER_MIN_WIDTH_PX,
-    height: WEATHER_MIN_WIDTH_PX * WEATHER_ART_ASPECT,
+    width: 330 * s,
+    height: (330 * s) * WEATHER_ART_ASPECT,
     clearance: -Infinity,
     deficit: 0,
     meetsCoreGap: false,
@@ -441,6 +455,7 @@ function WeatherWidgetInner() {
       style={{
         left: `${layout.left}px`,
         top: `${layout.top}px`,
+        width: `${layout.width}px`,
         visibility: layout.measured ? "visible" : "hidden",
       }}
     >
