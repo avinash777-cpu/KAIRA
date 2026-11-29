@@ -278,7 +278,7 @@ export function ClockWidget() {
 
   return (
     <div
-      className="kaira-clock"
+      className="kaira-clock hud-clock"
       data-testid="kaira-clock"
       data-width={layout.width}
       data-meets-core-gap={layout.meetsCoreGap ? "true" : "false"}

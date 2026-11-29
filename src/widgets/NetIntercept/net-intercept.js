@@ -113,7 +113,7 @@ export function createNetIntercept(container, options = {}) {
 
   for (let i = 0; i < 6; i++) svg.querySelector('[data-bind="blip-' + i + '-label"]').remove();
   const blips = ui.layer('radar-blips');
-  const bannerShape = ui.parts('alert-banner-shape');
+  const bannerShape = [...svg.querySelectorAll('path[d^="M196 213.5"]')];
 
   ui.click({ x: 351, y: 207, width: 74, height: 20 }, () => {
     // each click traces the next country in the list: marks it on the radar and tells other widgets

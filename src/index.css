@@ -974,3 +974,17 @@ html[data-fx="off"] .command-palette {
     @apply bg-background text-foreground;
   }
 }
+
+:root {
+  --hud-gap-x: 14px;
+  --hud-gap-top: 10px;
+  --hud-gap-bottom: 14px;
+}
+.hud-weather,
+#system-core-slot,
+#hud-slot-net {
+  translate: var(--hud-gap-x) var(--hud-gap-top);
+}
+.hud-clock {
+  translate: var(--hud-gap-x) calc(-1 * var(--hud-gap-bottom));
+}

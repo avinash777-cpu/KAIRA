@@ -443,7 +443,7 @@ function WeatherWidgetInner() {
   return (
     <div
       ref={widgetRef}
-      className="kaira-weather"
+      className="kaira-weather hud-weather"
       data-widget="weather"
       data-width={layout.width}
       data-height={r2(layout.height)}
