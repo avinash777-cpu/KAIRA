@@ -676,7 +676,7 @@ export function startGlobalGrid(options = {}) {
 
   // 396 x 238 on a 1680 x 962 window; shrinks on smaller windows
   function layout() {
-    const width = 396 * clamp(Math.min(innerWidth / 1680, innerHeight / 962), 0.7, 1);
+    const width = Math.max(260, Math.min(396, Math.floor(innerWidth / 2 - innerHeight * 0.462 - 40)));
     slot.style.width = width + 'px';
     slot.firstElementChild.style.width = width + 'px';
   }
