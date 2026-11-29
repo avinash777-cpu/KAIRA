@@ -54,6 +54,7 @@ import { startCoreVisual } from "./voice2/session/CoreVisual";
 import { startNetIntercept } from './widgets/NetIntercept/net-intercept.js';
 import { startGlobalGrid } from './widgets/GlobalGrid/global-grid.js';
 import { startAgentCortex } from './widgets/AgentCortex/agent-cortex.js';
+import { startHudLayout } from './layout/hud-layout.js';
 import { startAirspace } from './widgets/Airspace/airspace.js';
 
 const ICON_MAP = {
@@ -775,6 +776,11 @@ export default function App() {
   useEffect(() => {
     const cortex = startAgentCortex({ api: 'http://127.0.0.1:8787' });
     return () => cortex.destroy();
+  }, []);
+
+  useEffect(() => {
+    const layout = startHudLayout({ chat: '.hud__panel' });
+    return () => layout.destroy();
   }, []);
 
   useEffect(() => {
