@@ -89,6 +89,12 @@ function live(ui, render) {
 }
 
 /* ====================== AGENT CORTEX ====================== */
+function withoutModel(entry, model) {
+  let message = String(entry.message);
+  if (entry.tag === 'PLAN' && /^asking\s/i.test(message)) return 'thinking';
+  if (model) message = message.split(model).join('model');
+  return message.replace(/[\w.\/:-]*nemotron[\w.\/:-]*/gi, 'model');
+}
 export function createAgentCortex(container, options = {}) {
   const ui = shell(container, 'cortex', options.width);
   const { svg } = ui;
@@ -152,7 +158,7 @@ export function createAgentCortex(container, options = {}) {
     context.forEach((n, i) => n.setAttribute('fill', pct !== null && i < Math.round(pct / 100 * context.length) ? ON : OFF));
     const tokens = ok && num(data.tokens) ? (data.tokens >= 1000 ? (data.tokens / 1000).toFixed(1) + 'K' : data.tokens) : '--';
     ui.text('token-count', 'TOKENS ' + tokens);
-    ui.text('model-name', 'MODEL: ' + ((ok && data.model) || '--'));
+    ui.text('model-name', '');
 
     const entries = ((ok && data.log) || []).slice(-4);
     const offset = 4 - entries.length;
@@ -162,7 +168,7 @@ export function createAgentCortex(container, options = {}) {
       const time = entry ? new Date(entry.at).toLocaleTimeString('en-GB', { hour12: false }) : '';
       ui.text('log-' + row + '-time', time);
       ui.text('log-' + row + '-tag', entry ? entry.tag : '');
-      ui.text('log-' + row + '-message', entry ? entry.message : row === 3 && !entries.length ? 'waiting for agent activity' : '');
+      ui.text('log-' + row + '-message', entry ? withoutModel(entry, data.model) : row === 3 && !entries.length ? 'waiting for agent activity' : '');
       ui.bind('log-' + row + '-message').setAttribute('fill', entry && entry.tag === 'FAIL' ? RED : ON);
     }
     const last = ui.bind('log-3-message');
