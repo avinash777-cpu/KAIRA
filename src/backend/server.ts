@@ -29,6 +29,7 @@ import {
 } from './ttsService';
 import { SttService, SttNotConfiguredError, SttProviderError, SttTimeoutError, SttDeadlineError } from './sttService';
 import type { SttResult } from './sttService';
+import { handleHud } from './hud-backend.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -145,6 +146,7 @@ export function createBackendServer(
   const stt = options.stt ?? new SttService();
 
   return createServer(async (req, res) => {
+    if (handleHud(req, res)) return;
     const url = new URL(req.url ?? '', `http://${HOST}:${PORT}`);
     const method = req.method ?? 'GET';
     const path = url.pathname;

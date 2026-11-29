@@ -51,6 +51,7 @@ import { WeatherWidget } from "./components/WeatherWidget";
 import { SystemCore } from "./widgets/SystemCore/SystemCore";
 import { CoreWire } from "./components/CoreWire";
 import { startCoreVisual } from "./voice2/session/CoreVisual";
+import { startNetIntercept } from './widgets/NetIntercept/net-intercept.js';
 
 const ICON_MAP = {
   Home, File, Layout, Globe, BookOpen, Code, Settings, Zap, Shield, PlaySquare,
@@ -757,6 +758,11 @@ export default function App() {
   const { view, mode, aiState, coreContext } = useAppState();
   const [perf] = usePerformanceSettings();
   const [debugOpen, setDebugOpen] = useState(false);
+
+  useEffect(() => {
+    const net = startNetIntercept({ api: 'http://127.0.0.1:8787' });
+    return () => net.destroy();
+  }, []);
 
   // Ctrl/Cmd+Shift+D toggles the hidden core-state debug panel.
   useEffect(() => {

@@ -106,6 +106,10 @@ src/
   worldmap/    World map widget
 ```
 
+## Data credits
+
+- IP Geolocation by DB-IP (https://db-ip.com)
+
 ## Security
 
 Keep the backend bound to `127.0.0.1`. If you bind it to `0.0.0.0`, other devices on your network may be able to use it, and your API quota with it.

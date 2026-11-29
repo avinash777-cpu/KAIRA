@@ -5,6 +5,8 @@ dist/
 .DS_Store
 
 # Local-only files
+.hud-cache/
+.tmp/
 .hud-backup/
 .voice-backup/
 m3-screenshots/
