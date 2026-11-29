@@ -33,6 +33,7 @@ import {
   ClientContext,
 } from './types';
 import { countScriptChars, detectLanguage } from '../shared/language';
+import { agent } from './hud-backend.mjs';
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
 const HEARTBEAT_INTERVAL_MS = 15000;
@@ -663,6 +664,7 @@ export class ResponseService extends EventEmitter {
     request: ResponseRequest,
   ): Promise<void> {
     this.validateRequest(request);
+    agent.start(request.message);
 
     const responseId = crypto.randomUUID();
     let seq = 0;
@@ -771,6 +773,7 @@ export class ResponseService extends EventEmitter {
     }
 
     if (!this.config.assistantApiKey) {
+      agent.error('No assistant API key configured.');
       const frame = sseFrame('response_error', {
         type: 'response_error',
         responseId,
@@ -831,8 +834,13 @@ export class ResponseService extends EventEmitter {
       } as ResponseDebugEvent);
     };
 
-    const callModel = (model: string, stream: boolean): Promise<string> =>
-      this.provider.complete(request.message, {
+    const callModel = async (
+      model: string,
+      stream: boolean,
+    ): Promise<string> => {
+      agent.plan('asking ' + model);
+      const t0 = Date.now();
+      const text = await this.provider.complete(request.message, {
         signal: controller.signal,
         clientContext: replyContext,
         model,
@@ -840,6 +848,9 @@ export class ResponseService extends EventEmitter {
         romanizedInput,
         onChunk: stream ? onChunk : () => {},
       });
+      agent.stats({ model, latencyMs: Date.now() - t0 });
+      return text;
+    };
 
     // Indic replies are buffered and script-checked before anything is shown, so
     // a mismatched reply can be retried instead of leaking to the HUD and TTS.
@@ -855,6 +866,7 @@ export class ResponseService extends EventEmitter {
         if (isIndic) {
           const text = await callModel(model, false);
           if (isValidReplyForLanguage(text, detectedLang)) {
+            agent.verify('native ' + scriptName + ' script check');
             finalText = text;
             providerError = null;
             break;
@@ -922,6 +934,7 @@ export class ResponseService extends EventEmitter {
           finalize('provider');
           return;
         }
+        agent.error(err.message);
         const frame = sseFrame('response_error', {
           type: 'response_error',
           responseId,
@@ -935,6 +948,7 @@ export class ResponseService extends EventEmitter {
         this.emit('event', { type: 'response_error', responseId, seq: 0, ts: nowIso(), taskId: request.taskId ?? null, message: err.message, code: err.code } as any);
       } else {
         const message = err instanceof Error ? err.message : 'unexpected error';
+        agent.error(message);
         const frame = sseFrame('response_error', {
           type: 'response_error',
           responseId,
@@ -955,6 +969,9 @@ export class ResponseService extends EventEmitter {
       finalize('client');
       return;
     }
+
+    agent.speak(finalText.slice(0, 120));
+    agent.done();
 
     terminal = true;
     const frame = sseFrame('response_completed', {

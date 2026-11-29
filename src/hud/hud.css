@@ -139,6 +139,9 @@
      applies before the layout effect's first measurement. */
   bottom: var(--hud-messages-bottom, 0px);
   overflow: hidden;
+  /* Keep the awake chat box at least 10px below the Airspace/Cortex stack
+     (--hud-cortex-bottom) on tall viewports so it never touches the widgets. */
+  max-height: calc(100vh - var(--hud-cortex-bottom, 723px) - 10px - var(--hud-messages-bottom, 0px));
 }
 
 .hud__log {
