@@ -93,7 +93,8 @@ const PROJECT = (p) => ({ x: clamp(22 + (p.lon + 180) * 1.1, 22, 418), y: clamp(
 const HUBS = { sfo: [37.8, -122.4], nyc: [40.7, -74], sao: [-23.5, -46.6], lon: [51.5, -0.1], fra: [50.1, 8.7], jnb: [-26.2, 28], dxb: [25.2, 55.3], bom: [19.1, 72.9], sin: [1.35, 103.8], hkg: [22.3, 114.2], tyo: [35.7, 139.7], syd: [-33.9, 151.2] };
 const MESH = [['sfo', 'nyc'], ['nyc', 'lon'], ['nyc', 'sao'], ['sao', 'jnb'], ['lon', 'fra'], ['fra', 'dxb'], ['lon', 'jnb'], ['dxb', 'bom'], ['bom', 'sin'], ['sin', 'hkg'], ['hkg', 'tyo'], ['sin', 'syd'], ['tyo', 'syd']];
 const BENDS = [0.24, -0.1, 0.38, -0.2]; // lines to the same country fan out
-const RECENT_MS = 600000;
+const RECENT_MS = 86400000;
+const SEEN_KEY = 'kaira.grid.seen';
 
 function curve(a, b, bend, min) {
   const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
@@ -126,8 +127,8 @@ function drawNetwork(layer, model, u, packets) {
 
   model.recent.forEach((country) => {
     const to = PROJECT(CENTRES[country]);
-    line(curve(from, to, 0.3, 4), '#ffffff', 0.7, 0.38, { 'data-kind': 'recent', 'stroke-dasharray': 3 * u + ' ' + 2.5 * u });
-    dot(to, 1.4, '#ffffff', 0.5);
+    line(curve(from, to, 0.3, 4), '#ffffff', 0.8, 0.55, { 'data-kind': 'recent', 'stroke-dasharray': 3 * u + ' ' + 2.5 * u });
+    dot(to, 1.8, '#ffffff', 0.75);
   });
   model.lines.forEach((l, i) => {
     const to = PROJECT(CENTRES[l.country]);
@@ -288,9 +289,9 @@ function openWorldMap(basicLand, getModel, onClose) {
     .row{display:grid;gap:10px;align-items:center;height:20px;white-space:nowrap;border-bottom:1px solid #131313}
     .row>*{overflow:hidden;text-overflow:ellipsis}.dim{color:#8c8c8c}.bad,.bad .dim{color:${RED}}
     .con .row{grid-template-columns:1.2fr 1.7fr 34px 86px;cursor:pointer}.con .row:hover,.top .row:hover{background:#161616}
-    .top .row{grid-template-columns:1.2fr 1fr 28px;cursor:pointer}
+    .top .row{grid-template-columns:1.2fr 1fr 28px;cursor:pointer}.top .row.old{color:#777}
     .bar{height:7px;background:#1c1c1c}.bar i{display:block;height:100%;background:repeating-linear-gradient(90deg,#fff 0 5px,transparent 5px 7px)}.bad .bar i{background:${RED}}
-    .log .row{grid-template-columns:58px 44px 1fr}.tag{background:#fff;color:#000;text-align:center;font-size:9px;line-height:13px}.tag.off{background:#333;color:#ccc}.bad .tag{background:${RED};color:#000}
+    .log .row{grid-template-columns:70px 44px 1fr}.tag{background:#fff;color:#000;text-align:center;font-size:9px;line-height:13px}.tag.off{background:#333;color:#ccc}.bad .tag{background:${RED};color:#000}
     .empty{color:#666;padding-top:10px}
     .foot{display:flex;justify-content:space-between;align-items:center;color:#8c8c8c;font-size:10px;white-space:nowrap;overflow:hidden;gap:16px}
     .foot i{display:inline-block;width:20px;height:0;border-top:2px solid #fff;vertical-align:middle;margin:0 7px 0 16px}.foot i:first-child{margin-left:0}
@@ -305,7 +306,7 @@ function openWorldMap(basicLand, getModel, onClose) {
       <div class="box panel top"><h2>DESTINATIONS<span>≈ DISTANCE</span></h2><div class="rows"></div></div>
       <div class="box panel log"><h2>ACTIVITY<span>THIS SESSION</span></h2><div class="rows"></div></div>
     </div>
-    <div class="foot"><div><i></i>LIVE<i style="border-top:2px dashed #777"></i>RECENT<i style="border-color:${RED}"></i>FLAGGED<i style="border-color:#444"></i>BACKBONE (ILLUSTRATIVE)</div>
+    <div class="foot"><div><i></i>LIVE<i style="border-top:2px dashed #999"></i>SEEN EARLIER<i style="border-color:${RED}"></i>FLAGGED<i style="border-color:#444"></i>BACKBONE (ILLUSTRATIVE)</div>
       <div class="read"></div><div>SCROLL ZOOM · DRAG MOVE · CLICK MAP OR ESC TO CLOSE<a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP.COM</a></div></div>
     <div class="tip"></div></div>`;
   document.body.appendChild(host);
@@ -319,12 +320,12 @@ function openWorldMap(basicLand, getModel, onClose) {
   const dots = el('pattern', { id: 'wm-dots', width: 0.9, height: 0.9, patternUnits: 'userSpaceOnUse' }, defs);
   const dotMark = el('circle', { cx: 0.45, cy: 0.45, r: 0.16, fill: '#ffffff', opacity: 0.22 }, dots);
   const sweepFill = el('linearGradient', { id: 'wm-sweep' }, defs);
-  [[0, 0], [0.8, 0.07], [1, 0]].forEach(([offset, opacity]) => el('stop', { offset, 'stop-color': '#ffffff', 'stop-opacity': opacity }, sweepFill));
+  [[0, 0], [0.8, 0.03], [1, 0]].forEach(([offset, opacity]) => el('stop', { offset, 'stop-color': '#ffffff', 'stop-opacity': opacity }, sweepFill));
   const world = el('g', { 'clip-path': 'url(#wm-clip)' }, svg);
   el('rect', { x: 22, y: 46, width: 396, height: 148, fill: '#050505' }, world);
   for (let lon = -180; lon <= 180; lon += 15) el('line', { x1: LX(lon), y1: 46, x2: LX(lon), y2: 194, stroke: lon % 45 ? '#121212' : '#222222', 'stroke-width': 1, ...thin }, world);
   for (let lat = -60; lat <= 75; lat += 15) el('line', { x1: 22, y1: LY(lat), x2: 418, y2: LY(lat), stroke: lat ? '#161616' : '#333333', 'stroke-width': 1, 'stroke-dasharray': lat ? '' : '6 5', ...thin }, world);
-  const land = el('g', {}, world), marked = el('g', {}, world), night = el('g', {}, world);
+  const land = el('g', {}, world), night = el('g', {}, world), marked = el('g', {}, world);
   const sweep = el('rect', { x: 22, y: 46, width: 40, height: 148, fill: 'url(#wm-sweep)' }, world);
   el('animate', { attributeName: 'x', from: -18, to: 418, dur: '9s', repeatCount: 'indefinite' }, sweep);
   const places = el('g', {}, world), net = el('g', {}, world), waves = el('g', {}, world), names = el('g', {}, world), spots = el('g', {}, world);
@@ -352,7 +353,7 @@ function openWorldMap(basicLand, getModel, onClose) {
   function paintNight() {
     const sun = sunPosition(new Date()), shape = nightPaths(sun), u = unit();
     night.replaceChildren();
-    el('path', { d: shape.area, fill: '#000000', 'fill-opacity': 0.46, 'data-kind': 'night' }, night);
+    el('path', { d: shape.area, fill: '#000000', 'fill-opacity': 0.36, 'data-kind': 'night' }, night);
     el('path', { d: shape.line, fill: 'none', stroke: '#ffffff', 'stroke-width': 1, 'stroke-opacity': 0.28, 'stroke-dasharray': '3 4', ...thin }, night);
     const at = { cx: LX(sun.lon), cy: LY(sun.lat) };
     el('circle', { ...at, r: 4 * u, fill: '#ffffff' }, night);
@@ -364,9 +365,15 @@ function openWorldMap(basicLand, getModel, onClose) {
   function paintMarked(model) {
     marked.replaceChildren();
     if (!countries) return;
-    Object.entries(model.counts).forEach(([code, info]) => {
+    const shade = (code, colour, fillOpacity, extra) => {
       const c = CENTRES[code], found = countryAt(countries, c.lon, c.lat);
-      if (found) el('path', { d: found.d, fill: info.flagged ? RED : '#ffffff', 'fill-opacity': info.flagged ? 0.3 : 0.17, stroke: info.flagged ? RED : '#ffffff', 'stroke-width': 1.2, 'data-kind': 'marked', ...thin }, marked);
+      if (found) el('path', { d: found.d, fill: colour, 'fill-opacity': fillOpacity, stroke: colour, 'stroke-linejoin': 'round', ...thin, ...extra }, marked);
+    };
+    model.recent.forEach((code) => shade(code, '#ffffff', 0.1, { 'stroke-width': 1, 'stroke-opacity': 0.65, 'stroke-dasharray': '4 3', 'data-kind': 'earlier' }));
+    Object.entries(model.counts).forEach(([code, info]) => {
+      const colour = info.flagged ? RED : '#ffffff';
+      shade(code, colour, 0.12, { 'stroke-width': 4, 'stroke-opacity': 0.25 });
+      shade(code, colour, info.flagged ? 0.25 : 0.2, { 'stroke-width': 1.3, 'data-kind': 'marked' });
     });
   }
 
@@ -387,9 +394,9 @@ function openWorldMap(basicLand, getModel, onClose) {
       write(names, value, b.x + w / 2 + u, b.y + 12.5 * u, 11, colour, { 'text-anchor': 'middle', 'data-kind': 'tagtext' });
     };
     // keep labels off the destination markers
-    [model.home && PROJECT(model.home), ...Object.keys(model.counts).map((c) => PROJECT(CENTRES[c]))].filter(Boolean)
+    [model.home && PROJECT(model.home), ...[...Object.keys(model.counts), ...model.recent].map((c) => PROJECT(CENTRES[c]))].filter(Boolean)
       .forEach((p) => taken.push({ x: p.x - 8 * u, y: p.y - 8 * u, w: 16 * u, h: 16 * u }));
-    const shown = countries ? Object.keys(model.counts).map((code) => countryAt(countries, CENTRES[code].lon, CENTRES[code].lat)) : [];
+    const shown = countries ? [...Object.keys(model.counts), ...model.recent].map((code) => countryAt(countries, CENTRES[code].lon, CENTRES[code].lat)) : [];
     if (model.home) {
       const home = PROJECT(model.home);
       tag(home, 'YOU', ON);
@@ -415,6 +422,7 @@ function openWorldMap(basicLand, getModel, onClose) {
       });
       hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
     });
+    if (model.home) model.recent.forEach((code) => tag(PROJECT(CENTRES[code]), countryName(code).slice(0, 20) + ' · EARLIER', '#a8a8a8'));
     CITIES.filter((c) => c.rank === 1 || view.zoom >= 2.2).forEach((c) => {
       const x = LX(c.lon), y = LY(c.lat);
       el('rect', { x: x - 1.5 * u, y: y - 1.5 * u, width: 3 * u, height: 3 * u, fill: '#ffffff', opacity: 0.8 }, places);
@@ -427,7 +435,8 @@ function openWorldMap(basicLand, getModel, onClose) {
     (countries || []).slice().sort((a, b) => b.area - a.area).forEach((c) => {
       const name = c.name.toUpperCase().replace('UNITED STATES OF AMERICA', 'UNITED STATES');
       const w = name.length * 6.2 * u;
-      if (!name || shown.includes(c) || (c.box[2] - c.box[0]) * 1.1 < w * 0.9) return;
+      const room = (c.box[2] - c.box[0]) * 1.1; // only countries with plenty of room get a name
+      if (!name || shown.includes(c) || room < w * 1.5 || room < 90 * u) return;
       const x = LX((c.box[0] + c.box[2]) / 2), y = LY((c.box[1] + c.box[3]) / 2);
       const b = { x: x - w / 2, y: y - 6 * u, w, h: 12 * u };
       if (!free(b)) return;
@@ -460,11 +469,13 @@ function openWorldMap(basicLand, getModel, onClose) {
     });
     const ranked = Object.entries(model.counts).map(([code, info]) => ({ code, ...info })).sort((a, b) => b.count - a.count);
     const most = Math.max(1, ...ranked.map((c) => c.count));
+    model.recent.slice().reverse().forEach((code) => ranked.push({ code, count: 0, old: true }));
     fill('top', ranked, known.length ? '' : 'NO REMOTE COUNTRIES', (c, row) => {
+      if (c.old) row.classList.add('old');
       div('', countryName(c.code) + (model.home ? '  ' + distanceKm(model.home, CENTRES[c.code]).toLocaleString('en-US') + ' KM' : ''), row);
       const bar = div('bar', undefined, row);
       bar.appendChild(document.createElement('i')).style.width = (100 * c.count) / most + '%';
-      div('', pad(c.count), row);
+      div('', c.old ? '--' : pad(c.count), row);
       row.addEventListener('click', () => goTo(c.code));
     });
     fill('log', model.events, 'WATCHING FOR CHANGES…', (e, row) => {
@@ -573,6 +584,7 @@ export function createGlobalGrid(container, options = {}) {
   let data = null, home = null, focus = null, focusTimer = 0, signature = '', map = null, known = null;
   const events = [];
   const seen = new Map();
+  try { JSON.parse(localStorage.getItem(SEEN_KEY) || '[]').forEach(([cc, time]) => { if (CENTRES[cc] && Date.now() - time < RECENT_MS) seen.set(cc, time); }); } catch { /* storage unavailable */ }
   const overlay = ui.layer('map-overlay');
   overlay.setAttribute('clip-path', 'url(#grdclip)');
   const landPath = [...svg.querySelectorAll('path')].reduce((a, b) => (b.getAttribute('d').length > a.length ? b.getAttribute('d') : a), '');
@@ -590,7 +602,7 @@ export function createGlobalGrid(container, options = {}) {
       if (used[c.country] < BENDS.length && lines.length < 16) lines.push({ country: c.country, slot: used[c.country]++, flagged: c.flagged });
     });
     countries.forEach((c) => { if (!used[c.country]) lines.push({ country: c.country, slot: 0, flagged: c.flagged }); });
-    const recent = [...seen.keys()].filter((cc) => !counts[cc]).slice(-8);
+    const recent = [...seen.keys()].filter((cc) => !counts[cc]).slice(-12);
     return {
       home, focus, counts, lines, recent, events,
       list: ok ? data.connections || [] : [],
@@ -629,6 +641,7 @@ export function createGlobalGrid(container, options = {}) {
       const now = Date.now();
       if (next && next.ok !== false) (next.countries || []).forEach((c) => { if (CENTRES[c.country]) { seen.delete(c.country); seen.set(c.country, now); } });
       seen.forEach((time, cc) => { if (now - time > RECENT_MS) seen.delete(cc); });
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen])); } catch { /* storage unavailable */ }
       // activity feed: connections that appeared or went away since the last poll
       if (next && next.ok !== false) {
         const current = new Map((next.connections || []).map((c) => [c.key, c]));
