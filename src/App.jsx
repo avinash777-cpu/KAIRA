@@ -53,6 +53,7 @@ import { CoreWire } from "./components/CoreWire";
 import { startCoreVisual } from "./voice2/session/CoreVisual";
 import { startNetIntercept } from './widgets/NetIntercept/net-intercept.js';
 import { startGlobalGrid } from './widgets/GlobalGrid/global-grid.js';
+import { startAirspace } from './widgets/Airspace/airspace.js';
 
 const ICON_MAP = {
   Home, File, Layout, Globe, BookOpen, Code, Settings, Zap, Shield, PlaySquare,
@@ -768,6 +769,11 @@ export default function App() {
   useEffect(() => {
     const grid = startGlobalGrid({ api: 'http://127.0.0.1:8787' });
     return () => grid.destroy();
+  }, []);
+
+  useEffect(() => {
+    const air = startAirspace({ api: 'http://127.0.0.1:8787' });
+    return () => air.destroy();
   }, []);
 
   // Ctrl/Cmd+Shift+D toggles the hidden core-state debug panel.

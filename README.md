@@ -110,6 +110,7 @@ src/
 
 - IP Geolocation by DB-IP (https://db-ip.com)
 - Weather by Open-Meteo (https://open-meteo.com). City name by BigDataCloud (https://www.bigdatacloud.com).
+- Aircraft data by adsb.fi (https://adsb.fi), personal non-commercial use.
 
 ## Security
 
