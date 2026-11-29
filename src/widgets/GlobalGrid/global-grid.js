@@ -1,4 +1,4 @@
-// HUD widget: Global Grid v2. Click it for the full-screen world map. Fixed position (top of the right column). Do not edit.
+// HUD widget: Global Grid v3. Click it for the full-screen world map. Fixed position (top of the right column). Do not edit.
 // Faint backbone lines are illustrative; bright lines are this computer's real connections.
 // Usage:  import { startGlobalGrid } from './global-grid.js'
 //         const grid = startGlobalGrid({ api: 'http://127.0.0.1:8787' });   // later: grid.destroy()
@@ -105,7 +105,7 @@ function curve(a, b, bend, min) {
 }
 
 /** Draws backbone, recent and live lines. u = stroke unit in map coordinates. */
-function drawNetwork(layer, model, u) {
+function drawNetwork(layer, model, u, packets) {
   layer.replaceChildren();
   const line = (d, colour, width, opacity, extra) => el('path', { d, fill: 'none', stroke: colour, 'stroke-width': width * u, opacity, 'stroke-linecap': 'round', ...extra }, layer);
   const pulse = (d, colour, width, opacity, seconds, delay) => {
@@ -136,6 +136,10 @@ function drawNetwork(layer, model, u) {
     line(d, colour, strong ? 6 : 3.6, strong ? 0.3 : 0.1);
     line(d, colour, strong ? 1.6 : 0.8, 0.75, { 'data-kind': 'live' });
     pulse(d, colour, 1.9, 1, 2.8, i * 0.37);
+    if (packets) {
+      const packet = el('circle', { r: 2.1 * u, fill: colour, 'data-kind': 'packet' }, layer);
+      el('animateMotion', { path: d, dur: 2.2 + (i % 5) * 0.35 + 's', begin: -i * 0.53 + 's', repeatCount: 'indefinite' }, packet);
+    }
     if (l.slot === 0) {
       dot(to, 2.2, colour);
       el('circle', { cx: to.x, cy: to.y, r: (strong ? 6.5 : 4.6) * u, fill: 'none', stroke: colour, 'stroke-width': 0.7 * u, opacity: 0.8 }, layer);
@@ -146,112 +150,392 @@ function drawNetwork(layer, model, u) {
     el('circle', { cx: from.x, cy: from.y, r: r * u, fill: 'none', stroke: ON, 'stroke-width': w * u, 'stroke-dasharray': dash }, layer));
 }
 
+/* ---------- detailed map data ---------- */
+const LX = (lon) => 22 + (lon + 180) * 1.1;
+const LY = (lat) => 130.55 - lat * 1.05;
+const OCEANS = [['NORTH PACIFIC OCEAN', 28, -148], ['SOUTH PACIFIC OCEAN', -34, -125], ['NORTH ATLANTIC OCEAN', 31, -42], ['SOUTH ATLANTIC OCEAN', -30, -15], ['INDIAN OCEAN', -27, 80], ['ARCTIC OCEAN', 76, -5]];
+// name, lat, lon, rank (1 shows early, 2 only when zoomed in)
+const CITIES = ('New York,40.7,-74,1;Los Angeles,34.05,-118.24,1;Chicago,41.88,-87.63,2;San Francisco,37.77,-122.42,2;Seattle,47.61,-122.33,2;Miami,25.76,-80.19,2;Dallas,32.78,-96.8,2;Toronto,43.65,-79.38,1;Vancouver,49.28,-123.12,2;Montreal,45.5,-73.57,2;'
+  + 'Mexico City,19.43,-99.13,1;Bogota,4.71,-74.07,2;Lima,-12.05,-77.04,1;Santiago,-33.45,-70.67,2;Buenos Aires,-34.6,-58.38,1;Sao Paulo,-23.55,-46.63,1;Rio de Janeiro,-22.91,-43.17,2;Caracas,10.48,-66.9,2;'
+  + 'London,51.51,-0.13,1;Paris,48.86,2.35,1;Madrid,40.42,-3.7,2;Rome,41.9,12.5,2;Berlin,52.52,13.4,2;Frankfurt,50.11,8.68,2;Amsterdam,52.37,4.9,2;Dublin,53.35,-6.26,2;Stockholm,59.33,18.07,2;Warsaw,52.23,21.01,2;Kyiv,50.45,30.52,2;Moscow,55.76,37.62,1;Istanbul,41.01,28.98,1;'
+  + 'Cairo,30.04,31.24,1;Lagos,6.52,3.38,1;Nairobi,-1.29,36.82,1;Kinshasa,-4.44,15.27,2;Johannesburg,-26.2,28.05,1;Cape Town,-33.92,18.42,2;Casablanca,33.57,-7.59,2;Addis Ababa,9.03,38.74,2;Accra,5.6,-0.19,2;'
+  + 'Tel Aviv,32.09,34.78,2;Riyadh,24.71,46.68,2;Dubai,25.2,55.27,1;Tehran,35.69,51.39,2;Karachi,24.86,67.01,2;Delhi,28.61,77.21,1;Mumbai,19.08,72.88,1;Bengaluru,12.97,77.59,2;Hyderabad,17.39,78.49,2;Chennai,13.08,80.27,2;Kolkata,22.57,88.36,2;Dhaka,23.81,90.41,2;Colombo,6.93,79.86,2;'
+  + 'Bangkok,13.76,100.5,2;Singapore,1.35,103.82,1;Jakarta,-6.21,106.85,1;Manila,14.6,120.98,2;Hong Kong,22.32,114.17,1;Shanghai,31.23,121.47,2;Beijing,39.9,116.41,1;Seoul,37.57,126.98,2;Tokyo,35.68,139.69,1;Sydney,-33.87,151.21,1;Melbourne,-37.81,144.96,2;Perth,-31.95,115.86,2;Auckland,-36.85,174.76,1;Novosibirsk,55.01,82.93,2;Almaty,43.24,76.89,2')
+  .split(';').map((s) => { const [name, lat, lon, rank] = s.split(','); return { name: name.toUpperCase(), lat: +lat, lon: +lon, rank: +rank }; });
+
+/** Turns TopoJSON country data (world-atlas) into drawable countries. */
+function decodeAtlas(topology) {
+  const { scale, translate } = topology.transform || { scale: [1, 1], translate: [0, 0] };
+  const arcs = topology.arcs.map((arc) => {
+    let x = 0, y = 0;
+    return arc.map(([dx, dy]) => {
+      if (!topology.transform) return [dx, dy];
+      x += dx; y += dy;
+      return [x * scale[0] + translate[0], y * scale[1] + translate[1]];
+    });
+  });
+  const ringOf = (refs) => {
+    const points = [];
+    refs.forEach((ref, i) => {
+      const arc = ref < 0 ? arcs[~ref].slice().reverse() : arcs[ref];
+      for (let k = i ? 1 : 0; k < arc.length; k++) points.push(arc[k]);
+    });
+    // keep longitudes continuous where a shape crosses the date line
+    let shift = 0;
+    return points.map(([lon, lat], i) => {
+      if (i) { const step = lon - points[i - 1][0]; if (step > 180) shift -= 360; else if (step < -180) shift += 360; }
+      return [lon + shift, lat];
+    });
+  };
+  return topology.objects.countries.geometries.filter((g) => g.arcs && g.properties?.name !== 'Antarctica').map((g) => {
+    const polygons = g.type === 'MultiPolygon' ? g.arcs : [g.arcs];
+    const rings = polygons.flatMap((p) => p.map(ringOf));
+    let d = '', main = null;
+    rings.forEach((ring) => {
+      const lons = ring.map((p) => p[0]), lats = ring.map((p) => p[1]);
+      const box = [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+      const area = (box[2] - box[0]) * (box[3] - box[1]);
+      if (!main || area > main.area) main = { area, box };
+      [0, box[2] > 180 ? -360 : null, box[0] < -180 ? 360 : null].forEach((offset) => {
+        if (offset === null) return;
+        d += 'M' + ring.map(([lon, lat]) => LX(lon + offset).toFixed(2) + ' ' + LY(lat).toFixed(2)).join('L') + 'Z';
+      });
+    });
+    return { name: String(g.properties?.name || ''), rings, d, box: main.box, area: main.area };
+  });
+}
+
+function countryAt(countries, lon, lat) {
+  return countries.find((c) => [lon, lon - 360, lon + 360].some((x) => {
+    let inside = false;
+    c.rings.forEach((ring) => {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [ax, ay] = ring[i], [bx, by] = ring[j];
+        if ((ay > lat) !== (by > lat) && x < ((bx - ax) * (lat - ay)) / (by - ay) + ax) inside = !inside;
+      }
+    });
+    return inside;
+  }));
+}
+
+let atlasPromise = null;
+function loadAtlas() {
+  atlasPromise = atlasPromise || import('world-atlas/countries-50m.json')
+    .then((m) => decodeAtlas(m.default || m))
+    .catch((e) => { console.warn('Global Grid: detailed map unavailable, using basic map.', e.message); atlasPromise = null; return null; });
+  return atlasPromise;
+}
+
+/** Where the sun is overhead right now, for the day and night shading. */
+function sunPosition(date) {
+  const day = (date - Date.UTC(date.getUTCFullYear(), 0, 0)) / 86400000;
+  const lat = -23.44 * Math.cos(rad((360 / 365) * (day + 10)));
+  const b = rad((360 / 365) * (day - 81));
+  const minutes = date.getUTCHours() * 60 + date.getUTCMinutes() + 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
+  const lon = ((((720 - minutes) / 4 + 180) % 360) + 360) % 360 - 180;
+  return { lat, lon };
+}
+function nightPaths(sun) {
+  const tilt = rad(Math.abs(sun.lat) < 0.2 ? 0.2 : sun.lat);
+  const points = [];
+  for (let lon = -180; lon <= 180; lon += 2) {
+    const lat = (Math.atan(-Math.cos(rad(lon - sun.lon)) / Math.tan(tilt)) * 180) / Math.PI;
+    points.push(LX(lon).toFixed(2) + ' ' + clamp(LY(lat), 46, 194).toFixed(2));
+  }
+  const edge = sun.lat >= 0 ? 194 : 46;
+  return { line: 'M' + points.join('L'), area: 'M' + points.join('L') + 'L418 ' + edge + 'L22 ' + edge + 'Z' };
+}
+
+function distanceKm(a, b) {
+  const cos = Math.sin(rad(a.lat)) * Math.sin(rad(b.lat)) + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lon - a.lon));
+  return Math.round((Math.acos(clamp(cos, -1, 1)) * 6371) / 100) * 100;
+}
+let regionNames = null;
+function countryName(code) {
+  try { regionNames = regionNames || new Intl.DisplayNames(['en'], { type: 'region' }); return (regionNames.of(code) || code).toUpperCase(); }
+  catch { return code; }
+}
+
 /* ---------- full-screen world map ---------- */
-function openWorldMap(landPath, getModel, onClose) {
+function openWorldMap(basicLand, getModel, onClose) {
   const host = document.createElement('div');
   host.id = 'hud-world-map';
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:100000;display:block';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>
-    .wrap{position:fixed;inset:0;background:#030303;color:#fff;font:12px ${MONO};letter-spacing:1.5px;opacity:0;transform:scale(.97);transition:opacity .25s,transform .25s;cursor:grab;user-select:none}
-    .wrap.on{opacity:1;transform:none}.wrap.drag{cursor:grabbing}
-    svg{position:absolute;left:24px;top:76px;width:calc(100% - 48px);height:calc(100% - 140px);touch-action:none}
-    svg text{letter-spacing:0}
-    .bar{position:absolute;left:24px;right:24px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
-    .top{top:18px;height:44px;border-bottom:1px solid #3a3a3a}.bottom{bottom:16px;height:32px;border-top:1px solid #3a3a3a;color:#9a9a9a;font-size:11px}
-    h1{margin:0;background:#fff;color:#000;font:700 15px ${SANS};letter-spacing:5px;padding:9px 40px 9px 16px;clip-path:polygon(0 0,86% 0,100% 100%,0 100%)}
-    .stats span{margin-left:30px;color:#9a9a9a}.stats b{margin-left:9px;color:#fff;font:700 14px ${SANS}}.stats .red b{color:${RED}}
-    i{display:inline-block;width:22px;height:0;border-top:2px solid #fff;vertical-align:middle;margin:0 8px 0 22px}i:first-child{margin-left:0}
-    a{color:#9a9a9a;pointer-events:auto;margin-left:22px}
-    .tip{position:absolute;display:none;pointer-events:none;background:#000;border:1px solid #fff;padding:8px 12px;line-height:18px;max-width:360px;white-space:nowrap}
-    .frame{position:absolute;inset:8px;border:1px solid #2c2c2c;pointer-events:none}
+    *{box-sizing:border-box}
+    .wrap{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 38%,#101010 0,#030303 62%);color:#fff;font:11px ${MONO};letter-spacing:1.2px;opacity:0;transform:scale(.97);transition:opacity .3s,transform .3s;user-select:none;display:grid;grid-template-rows:54px minmax(0,1fr) clamp(150px,25vh,240px) 28px;gap:10px;padding:14px 20px 8px;overflow:hidden}
+    .wrap.on{opacity:1;transform:none}
+    .head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #3d3d3d;position:relative}
+    .head:after{content:'';position:absolute;right:0;bottom:-4px;width:180px;height:4px;background:repeating-linear-gradient(115deg,#fff 0 3px,transparent 3px 9px)}
+    .title{display:flex;align-items:center;gap:16px}
+    h1{margin:0;background:#fff;color:#000;font:700 17px ${SANS};letter-spacing:6px;padding:11px 48px 11px 18px;clip-path:polygon(0 0,86% 0,100% 100%,0 100%)}
+    .sub{color:#8c8c8c}.sub b{color:#fff;font-weight:400}
+    .stats{display:flex;gap:8px}
+    .stat{min-width:104px;border:1px solid #555;padding:4px 12px 5px;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));color:#8c8c8c;font-size:9.5px}
+    .stat b{display:block;color:#fff;font:700 15px ${SANS};margin-top:2px}.stat.red b{color:${RED}}
+    .box{position:relative;border:1px solid #2f2f2f;min-height:0;min-width:0}
+    .box:before,.box:after{content:'';position:absolute;width:20px;height:20px;border:2px solid #fff;pointer-events:none}
+    .box:before{left:-2px;top:-2px;border-right:0;border-bottom:0}.box:after{right:-2px;bottom:-2px;border-left:0;border-top:0}
+    .map{cursor:grab;background:#020202}.map.drag{cursor:grabbing}
+    svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+    svg text{letter-spacing:0;pointer-events:none}
+    .dock{display:grid;grid-template-columns:1.55fr 1fr 1.05fr;gap:12px;min-height:0}
+    .panel{display:flex;flex-direction:column;background:#070707}
+    h2{margin:0;display:flex;justify-content:space-between;padding:7px 12px;border-bottom:1px solid #2f2f2f;font:700 10px ${SANS};letter-spacing:3px}
+    h2 span{font:10px ${MONO};letter-spacing:1px;color:#777}
+    .rows{flex:1;overflow:hidden;padding:4px 12px}
+    .row{display:grid;gap:10px;align-items:center;height:20px;white-space:nowrap;border-bottom:1px solid #131313}
+    .row>*{overflow:hidden;text-overflow:ellipsis}.dim{color:#8c8c8c}.bad,.bad .dim{color:${RED}}
+    .con .row{grid-template-columns:1.2fr 1.7fr 34px 86px;cursor:pointer}.con .row:hover,.top .row:hover{background:#161616}
+    .top .row{grid-template-columns:1.2fr 1fr 28px;cursor:pointer}
+    .bar{height:7px;background:#1c1c1c}.bar i{display:block;height:100%;background:repeating-linear-gradient(90deg,#fff 0 5px,transparent 5px 7px)}.bad .bar i{background:${RED}}
+    .log .row{grid-template-columns:58px 44px 1fr}.tag{background:#fff;color:#000;text-align:center;font-size:9px;line-height:13px}.tag.off{background:#333;color:#ccc}.bad .tag{background:${RED};color:#000}
+    .empty{color:#666;padding-top:10px}
+    .foot{display:flex;justify-content:space-between;align-items:center;color:#8c8c8c;font-size:10px;white-space:nowrap;overflow:hidden;gap:16px}
+    .foot i{display:inline-block;width:20px;height:0;border-top:2px solid #fff;vertical-align:middle;margin:0 7px 0 16px}.foot i:first-child{margin-left:0}
+    .read{color:#fff}a{color:#8c8c8c;margin-left:16px}
+    .tip{position:fixed;display:none;pointer-events:none;background:#000e;border:1px solid #fff;padding:8px 12px;line-height:17px;white-space:nowrap;max-width:420px;overflow:hidden}
   </style>
-  <div class="wrap"><div class="frame"></div><svg preserveAspectRatio="xMidYMid meet"></svg>
-    <div class="bar top"><h1>GLOBAL GRID</h1><div class="stats"></div></div>
-    <div class="bar bottom"><div><i></i>LIVE<i style="border-top:2px dashed #777"></i>RECENT<i style="border-color:${RED}"></i>FLAGGED<i style="border-color:#444"></i>BACKBONE (ILLUSTRATIVE)</div>
-      <div>SCROLL ZOOM · DRAG MOVE · CLICK OR ESC CLOSE<a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP.COM</a></div></div>
+  <div class="wrap">
+    <div class="head"><div class="title"><h1>GLOBAL GRID</h1><div class="sub">LIVE NETWORK ATLAS<br><b class="clock"></b></div></div><div class="stats"></div></div>
+    <div class="box map"><svg preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="dock">
+      <div class="box panel con"><h2>LIVE CONNECTIONS<span></span></h2><div class="rows"></div></div>
+      <div class="box panel top"><h2>DESTINATIONS<span>≈ DISTANCE</span></h2><div class="rows"></div></div>
+      <div class="box panel log"><h2>ACTIVITY<span>THIS SESSION</span></h2><div class="rows"></div></div>
+    </div>
+    <div class="foot"><div><i></i>LIVE<i style="border-top:2px dashed #777"></i>RECENT<i style="border-color:${RED}"></i>FLAGGED<i style="border-color:#444"></i>BACKBONE (ILLUSTRATIVE)</div>
+      <div class="read"></div><div>SCROLL ZOOM · DRAG MOVE · CLICK MAP OR ESC TO CLOSE<a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP.COM</a></div></div>
     <div class="tip"></div></div>`;
   document.body.appendChild(host);
-  const wrap = root.querySelector('.wrap'), svg = root.querySelector('svg'), tip = root.querySelector('.tip');
-  for (let lon = -150; lon <= 150; lon += 30) { const x = PROJECT({ lat: 0, lon }).x; el('line', { x1: x, y1: 46, x2: x, y2: 194, stroke: '#1b1b1b', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }, svg); }
-  for (let lat = -30; lat <= 60; lat += 30) { const y = PROJECT({ lat, lon: 0 }).y; el('line', { x1: 22, y1: y, x2: 418, y2: y, stroke: '#1b1b1b', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }, svg); }
-  el('path', { d: landPath, fill: '#151515', stroke: '#777777', 'stroke-width': 0.8, 'vector-effect': 'non-scaling-stroke' }, svg);
-  const net = el('g', {}, svg), names = el('g', {}, svg), spots = el('g', {}, svg);
+  const $ = (q) => root.querySelector(q);
+  const wrap = $('.wrap'), box = $('.map'), svg = $('svg'), tip = $('.tip'), read = $('.read');
+  const div = (className, value, parent) => { const d = document.createElement('div'); d.className = className; if (value !== undefined) d.textContent = value; if (parent) parent.appendChild(d); return d; };
+  const thin = { 'vector-effect': 'non-scaling-stroke' };
+
+  const defs = el('defs', {}, svg);
+  el('rect', { x: 22, y: 46, width: 396, height: 148 }, el('clipPath', { id: 'wm-clip' }, defs));
+  const dots = el('pattern', { id: 'wm-dots', width: 0.9, height: 0.9, patternUnits: 'userSpaceOnUse' }, defs);
+  const dotMark = el('circle', { cx: 0.45, cy: 0.45, r: 0.16, fill: '#ffffff', opacity: 0.22 }, dots);
+  const sweepFill = el('linearGradient', { id: 'wm-sweep' }, defs);
+  [[0, 0], [0.8, 0.07], [1, 0]].forEach(([offset, opacity]) => el('stop', { offset, 'stop-color': '#ffffff', 'stop-opacity': opacity }, sweepFill));
+  const world = el('g', { 'clip-path': 'url(#wm-clip)' }, svg);
+  el('rect', { x: 22, y: 46, width: 396, height: 148, fill: '#050505' }, world);
+  for (let lon = -180; lon <= 180; lon += 15) el('line', { x1: LX(lon), y1: 46, x2: LX(lon), y2: 194, stroke: lon % 45 ? '#121212' : '#222222', 'stroke-width': 1, ...thin }, world);
+  for (let lat = -60; lat <= 75; lat += 15) el('line', { x1: 22, y1: LY(lat), x2: 418, y2: LY(lat), stroke: lat ? '#161616' : '#333333', 'stroke-width': 1, 'stroke-dasharray': lat ? '' : '6 5', ...thin }, world);
+  const land = el('g', {}, world), marked = el('g', {}, world), night = el('g', {}, world);
+  const sweep = el('rect', { x: 22, y: 46, width: 40, height: 148, fill: 'url(#wm-sweep)' }, world);
+  el('animate', { attributeName: 'x', from: -18, to: 418, dur: '9s', repeatCount: 'indefinite' }, sweep);
+  const places = el('g', {}, world), net = el('g', {}, world), waves = el('g', {}, world), names = el('g', {}, world), spots = el('g', {}, world);
+  const cross = [0, 1].map(() => el('line', { stroke: '#ffffff', 'stroke-width': 1, 'stroke-dasharray': '2 5', opacity: 0, ...thin }, world));
+
+  let countries = null, detail = 'LOADING DETAILED MAP…';
+  function paintLand(d) {
+    land.replaceChildren();
+    el('path', { d, fill: 'none', stroke: '#ffffff', 'stroke-width': 5, 'stroke-opacity': 0.07, 'stroke-linejoin': 'round', ...thin }, land);
+    el('path', { d, fill: '#0e0e0e', stroke: 'none' }, land);
+    el('path', { d, fill: 'url(#wm-dots)', stroke: '#8e8e8e', 'stroke-width': 0.65, 'stroke-linejoin': 'round', 'data-kind': 'land', ...thin }, land);
+  }
+  paintLand(basicLand);
 
   const view = { x: 22, y: 46, zoom: 1 };
+  const unit = () => { const m = svg.getScreenCTM(); return m && m.a ? 1 / m.a : 0.25; }; // one screen pixel
   const apply = () => {
     const w = 396 / view.zoom, h = 148 / view.zoom;
     view.x = clamp(view.x, 22, 418 - w); view.y = clamp(view.y, 46, 194 - h);
     svg.setAttribute('viewBox', view.x + ' ' + view.y + ' ' + w + ' ' + h);
+    dots.setAttribute('patternTransform', 'scale(' + 1 / Math.sqrt(view.zoom) + ')');
+    dotMark.setAttribute('r', 0.16);
   };
-  const toMap = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+
+  function paintNight() {
+    const sun = sunPosition(new Date()), shape = nightPaths(sun), u = unit();
+    night.replaceChildren();
+    el('path', { d: shape.area, fill: '#000000', 'fill-opacity': 0.46, 'data-kind': 'night' }, night);
+    el('path', { d: shape.line, fill: 'none', stroke: '#ffffff', 'stroke-width': 1, 'stroke-opacity': 0.28, 'stroke-dasharray': '3 4', ...thin }, night);
+    const at = { cx: LX(sun.lon), cy: LY(sun.lat) };
+    el('circle', { ...at, r: 4 * u, fill: '#ffffff' }, night);
+    el('circle', { ...at, r: 9 * u, fill: 'none', stroke: '#ffffff', 'stroke-width': 1, 'stroke-dasharray': '2 3', ...thin }, night);
+    const t = el('text', { x: at.cx + 13 * u, y: at.cy + 3.5 * u, fill: '#bbbbbb', 'font-family': MONO, 'font-size': 10 * u }, night);
+    t.textContent = 'SUN';
+  }
+
+  function paintMarked(model) {
+    marked.replaceChildren();
+    if (!countries) return;
+    Object.entries(model.counts).forEach(([code, info]) => {
+      const c = CENTRES[code], found = countryAt(countries, c.lon, c.lat);
+      if (found) el('path', { d: found.d, fill: info.flagged ? RED : '#ffffff', 'fill-opacity': info.flagged ? 0.3 : 0.17, stroke: info.flagged ? RED : '#ffffff', 'stroke-width': 1.2, 'data-kind': 'marked', ...thin }, marked);
+    });
+  }
+
+  // labels keep the same screen size and never sit on top of each other
+  function paintNames(model) {
+    const u = unit(), taken = [];
+    names.replaceChildren(); places.replaceChildren(); spots.replaceChildren(); waves.replaceChildren();
+    const free = (b) => !taken.some((t) => b.x < t.x + t.w && t.x < b.x + b.w && b.y < t.y + t.h && t.y < b.y + b.h);
+    const write = (parent, value, x, y, size, fill, extra = {}) => { const t = el('text', { x, y, fill, 'font-family': MONO, 'font-size': size * u, ...extra }, parent); t.textContent = value; return t; };
+    const tag = (point, value, colour) => {
+      const w = (value.length * 6.6 + 16) * u, h = 18 * u;
+      const b = [[10, -24], [10, 8], [-10, -24], [-10, 8], [10, -46], [10, 30], [-10, -46], [-10, 30]]
+        .map(([dx, dy]) => ({ x: point.x + (dx < 0 ? dx * u - w : dx * u), y: point.y + dy * u, w, h })).find(free);
+      if (!b) return;
+      taken.push(b);
+      el('rect', { x: b.x, y: b.y, width: w, height: h, fill: '#000000', 'fill-opacity': 0.88, stroke: colour, 'stroke-width': 1, 'data-kind': 'tag', ...thin }, names);
+      el('rect', { x: b.x, y: b.y, width: 3 * u, height: h, fill: colour }, names);
+      write(names, value, b.x + w / 2 + u, b.y + 12.5 * u, 11, colour, { 'text-anchor': 'middle', 'data-kind': 'tagtext' });
+    };
+    // keep labels off the destination markers
+    [model.home && PROJECT(model.home), ...Object.keys(model.counts).map((c) => PROJECT(CENTRES[c]))].filter(Boolean)
+      .forEach((p) => taken.push({ x: p.x - 8 * u, y: p.y - 8 * u, w: 16 * u, h: 16 * u }));
+    const shown = countries ? Object.keys(model.counts).map((code) => countryAt(countries, CENTRES[code].lon, CENTRES[code].lat)) : [];
+    if (model.home) {
+      const home = PROJECT(model.home);
+      tag(home, 'YOU', ON);
+      const radar = el('circle', { cx: home.x, cy: home.y, r: 0, fill: 'none', stroke: ON, 'stroke-width': 1, ...thin }, waves);
+      el('animate', { attributeName: 'r', from: 4 * u, to: 46 * u, dur: '2.4s', repeatCount: 'indefinite' }, radar);
+      el('animate', { attributeName: 'opacity', from: 0.8, to: 0, dur: '2.4s', repeatCount: 'indefinite' }, radar);
+    }
+    Object.entries(model.counts).forEach(([code, info], i) => {
+      const point = PROJECT(CENTRES[code]), colour = info.flagged ? RED : ON;
+      if (model.home) {
+        tag(point, countryName(code).slice(0, 20) + ' · ' + info.count, colour);
+        const ring = el('circle', { cx: point.x, cy: point.y, r: 0, fill: 'none', stroke: colour, 'stroke-width': 1, ...thin }, waves);
+        el('animate', { attributeName: 'r', from: 3 * u, to: 20 * u, dur: '2s', begin: -i * 0.4 + 's', repeatCount: 'indefinite' }, ring);
+        el('animate', { attributeName: 'opacity', from: 0.9, to: 0, dur: '2s', begin: -i * 0.4 + 's', repeatCount: 'indefinite' }, ring);
+      }
+      const hit = el('circle', { cx: point.x, cy: point.y, r: 12 * u, fill: '#000', 'fill-opacity': 0, 'data-kind': 'spot' }, spots);
+      hit.addEventListener('pointerenter', (e) => {
+        tip.replaceChildren();
+        [countryName(code) + '  ·  ' + info.count + (info.count > 1 ? ' LINKS' : ' LINK'), ...info.apps].forEach((v) => div('', v, tip));
+        tip.style.display = 'block';
+        tip.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - 430)) + 'px';
+        tip.style.top = Math.max(8, Math.min(e.clientY - 110, innerHeight - 170)) + 'px';
+      });
+      hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+    });
+    CITIES.filter((c) => c.rank === 1 || view.zoom >= 2.2).forEach((c) => {
+      const x = LX(c.lon), y = LY(c.lat);
+      el('rect', { x: x - 1.5 * u, y: y - 1.5 * u, width: 3 * u, height: 3 * u, fill: '#ffffff', opacity: 0.8 }, places);
+      const b = { x: x + 5 * u, y: y - 6 * u, w: c.name.length * 5.8 * u, h: 12 * u };
+      if (b.x + b.w > 418 || !free(b)) return;
+      taken.push(b);
+      write(places, c.name, b.x, y + 3.2 * u, 9.5, '#b4b4b4', { 'data-kind': 'city' });
+    });
+    OCEANS.forEach(([name, lat, lon]) => write(places, name, LX(lon), LY(lat), 11, '#4d4d4d', { 'text-anchor': 'middle', style: 'letter-spacing:' + 4 * u + 'px' }));
+    (countries || []).slice().sort((a, b) => b.area - a.area).forEach((c) => {
+      const name = c.name.toUpperCase().replace('UNITED STATES OF AMERICA', 'UNITED STATES');
+      const w = name.length * 6.2 * u;
+      if (!name || shown.includes(c) || (c.box[2] - c.box[0]) * 1.1 < w * 0.9) return;
+      const x = LX((c.box[0] + c.box[2]) / 2), y = LY((c.box[1] + c.box[3]) / 2);
+      const b = { x: x - w / 2, y: y - 6 * u, w, h: 12 * u };
+      if (!free(b)) return;
+      taken.push(b);
+      write(places, name, x, y + 3.5 * u, 10, '#777777', { 'text-anchor': 'middle', 'data-kind': 'country' });
+    });
+  }
+
+  function fill(panel, items, empty, build) {
+    const rows = $('.' + panel + ' .rows');
+    const max = Math.max(1, Math.floor((rows.clientHeight - 8) / 20));
+    rows.replaceChildren();
+    if (!items.length) return void div('empty', empty, rows);
+    items.slice(0, max).forEach((item) => build(item, div('row' + (item.flagged ? ' bad' : ''), undefined, rows)));
+  }
+  function goTo(code) {
+    const point = PROJECT(CENTRES[code]);
+    if (view.focused === code) { view.zoom = 1; view.focused = null; } else { view.zoom = 3; view.focused = code; view.x = point.x - 66; view.y = point.y - 148 / 6; }
+    apply(); render(true);
+  }
+  function paintPanels(model) {
+    const known = model.list.filter((c) => CENTRES[c.country]);
+    $('.con h2 span').textContent = model.list.length + ' ENDPOINTS';
+    fill('con', model.list, model.status || 'NO ACTIVE CONNECTIONS', (c, row) => {
+      div('', c.process, row);
+      div('dim', (c.ip.includes(':') ? '[' + c.ip + ']' : c.ip) + ':' + c.port, row);
+      div('', c.country, row);
+      div('dim', c.count > 1 ? c.count + ' SOCKETS' : '1 SOCKET', row);
+      if (CENTRES[c.country]) row.addEventListener('click', () => goTo(c.country));
+    });
+    const ranked = Object.entries(model.counts).map(([code, info]) => ({ code, ...info })).sort((a, b) => b.count - a.count);
+    const most = Math.max(1, ...ranked.map((c) => c.count));
+    fill('top', ranked, known.length ? '' : 'NO REMOTE COUNTRIES', (c, row) => {
+      div('', countryName(c.code) + (model.home ? '  ' + distanceKm(model.home, CENTRES[c.code]).toLocaleString('en-US') + ' KM' : ''), row);
+      const bar = div('bar', undefined, row);
+      bar.appendChild(document.createElement('i')).style.width = (100 * c.count) / most + '%';
+      div('', pad(c.count), row);
+      row.addEventListener('click', () => goTo(c.code));
+    });
+    fill('log', model.events, 'WATCHING FOR CHANGES…', (e, row) => {
+      div('dim', e.time, row);
+      div('tag' + (e.open ? '' : ' off'), e.open ? 'OPEN' : 'CLOSE', row);
+      div('', e.process + ' → ' + e.country, row);
+    });
+  }
 
   let signature = '';
   function render(force) {
     const model = getModel();
-    root.querySelector('.stats').innerHTML = [['LINKS', model.stats[0]], ['NATIONS', model.stats[1]], ['FLAGGED', model.stats[2], 'red']]
-      .map(([k, v, c]) => '<span class="' + (c || '') + '">' + k + '<b>' + v + '</b></span>').join('') + (model.status ? '<span>' + model.status + '</span>' : '');
-    const next = JSON.stringify([model.home, model.focus, model.recent, model.lines, model.counts, view.zoom, svg.clientWidth, svg.clientHeight]);
+    const stats = $('.stats');
+    stats.replaceChildren();
+    const farthest = model.home ? Math.max(0, ...Object.keys(model.counts).map((c) => distanceKm(model.home, CENTRES[c]))) : 0;
+    [['LINKS', model.stats[0]], ['NATIONS', model.stats[1]], ['FLAGGED', model.stats[2], 'red'], ['FARTHEST KM', farthest ? farthest.toLocaleString('en-US') : '--'], ['STATUS', model.status || (Number(model.stats[2]) ? 'CHECK PORTS' : 'LIVE'), Number(model.stats[2]) ? 'red' : '']]
+      .forEach(([k, v, c]) => { const s = div('stat' + (c ? ' ' + c : ''), k, stats); s.appendChild(document.createElement('b')).textContent = v; });
+    paintPanels(model);
+    const next = JSON.stringify([model.home, model.focus, model.recent, model.lines, model.counts, view.zoom, svg.clientWidth, svg.clientHeight, !!countries]);
     if (!force && next === signature) return;
     signature = next;
-    const matrix = svg.getScreenCTM();
-    const u = matrix && matrix.a ? 1.15 / matrix.a : 0.3; // about one screen pixel
-    drawNetwork(net, model, u);
-    names.replaceChildren(); spots.replaceChildren();
-    if (!model.home) return;
-    const taken = [];
-    const tag = (point, value, colour) => {
-      const w = (value.length * 7.4 + 12) * u, h = 17 * u;
-      const places = [[9, -22], [9, 7], [-9, -22], [-9, 7], [9, -42], [9, 27]].map(([dx, dy]) => ({ x: point.x + (dx < 0 ? dx * u - w : dx * u), y: point.y + dy * u }));
-      const at = places.find((p) => !taken.some((t) => p.x < t.x + t.w && t.x < p.x + w && p.y < t.y + h && t.y < p.y + h));
-      if (!at) return;
-      taken.push({ x: at.x, y: at.y, w });
-      el('rect', { x: at.x, y: at.y, width: w, height: h, fill: '#000', 'fill-opacity': 0.85, stroke: colour, 'stroke-width': 0.8 * u }, names);
-      const t = el('text', { x: at.x + w / 2, y: at.y + 12.2 * u, fill: colour, 'font-family': MONO, 'font-size': 11.5 * u, 'text-anchor': 'middle' }, names);
-      t.textContent = value;
-    };
-    tag(PROJECT(model.home), 'YOU', ON);
-    Object.entries(model.counts).forEach(([country, info]) => {
-      const point = PROJECT(CENTRES[country]);
-      tag(point, country + ' · ' + info.count, info.flagged ? RED : ON);
-      const hit = el('circle', { cx: point.x, cy: point.y, r: 12 * u, fill: '#000', 'fill-opacity': 0 }, spots);
-      hit.addEventListener('pointerenter', (e) => {
-        tip.replaceChildren(...[country + '  ·  ' + info.count + (info.count > 1 ? ' LINKS' : ' LINK'), ...info.apps].map((value) => { const row = document.createElement('div'); row.textContent = value; return row; }));
-        tip.style.display = 'block';
-        tip.style.left = Math.min(e.clientX + 14, innerWidth - 380) + 'px';
-        tip.style.top = Math.min(e.clientY + 14, innerHeight - 160) + 'px';
-      });
-      hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
-    });
+    paintNight(); paintMarked(model);
+    drawNetwork(net, model, unit() * 1.2, true);
+    paintNames(model);
   }
 
-  // a click closes the map; dragging moves it
-  let press = null;
-  wrap.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.composedPath()[0].tagName === 'A') return;
+  const clock = () => {
+    const now = new Date();
+    $('.clock').textContent = 'UTC ' + now.toISOString().slice(11, 19) + '  ·  LOCAL ' + now.toTimeString().slice(0, 8);
+  };
+  const ticking = setInterval(clock, 1000), daylight = setInterval(paintNight, 60000);
+  clock();
+
+  // a click on the map closes it; dragging moves it
+  const toMap = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  let press = null, looking = 0;
+  box.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
     press = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, scale: svg.getScreenCTM().a, moved: false };
-    wrap.setPointerCapture(e.pointerId);
+    box.setPointerCapture(e.pointerId);
   });
-  wrap.addEventListener('pointermove', (e) => {
-    if (!press) return;
-    const dx = e.clientX - press.x, dy = e.clientY - press.y;
-    if (!press.moved && Math.hypot(dx, dy) < 6) return;
-    press.moved = true; wrap.classList.add('drag'); tip.style.display = 'none';
-    view.x = press.vx - dx / press.scale; view.y = press.vy - dy / press.scale; apply();
+  box.addEventListener('pointermove', (e) => {
+    if (press) {
+      const dx = e.clientX - press.x, dy = e.clientY - press.y;
+      if (!press.moved && Math.hypot(dx, dy) < 6) return;
+      press.moved = true; box.classList.add('drag'); tip.style.display = 'none';
+      view.x = press.vx - dx / press.scale; view.y = press.vy - dy / press.scale; apply();
+      return;
+    }
+    const at = toMap(e), lon = (at.x - 22) / 1.1 - 180, lat = (130.55 - at.y) / 1.05;
+    const inside = at.x >= 22 && at.x <= 418 && at.y >= 46 && at.y <= 194;
+    [[at.x, 46, at.x, 194], [22, at.y, 418, at.y]].forEach(([x1, y1, x2, y2], i) => { Object.entries({ x1, y1, x2, y2, opacity: inside ? 0.35 : 0 }).forEach(([k, v]) => cross[i].setAttribute(k, v)); });
+    if (Date.now() - looking < 60) return;
+    looking = Date.now();
+    const over = inside && countries ? countryAt(countries, lon, lat) : null;
+    read.textContent = inside ? 'LAT ' + lat.toFixed(2) + '  LON ' + lon.toFixed(2) + (over ? '  ·  ' + over.name.toUpperCase() : '') : detail;
   });
-  wrap.addEventListener('pointerup', () => {
+  box.addEventListener('pointerleave', () => { cross.forEach((l) => l.setAttribute('opacity', 0)); read.textContent = detail; });
+  box.addEventListener('pointerup', () => {
     if (!press) return;
     const click = !press.moved;
-    press = null; wrap.classList.remove('drag');
-    if (click) close();
+    press = null; box.classList.remove('drag');
+    if (click) close(); else render(true);
   });
-  wrap.addEventListener('pointercancel', () => { press = null; wrap.classList.remove('drag'); });
-  wrap.addEventListener('wheel', (e) => {
+  box.addEventListener('pointercancel', () => { press = null; box.classList.remove('drag'); });
+  box.addEventListener('wheel', (e) => {
     e.preventDefault();
     const at = toMap(e);
-    const zoom = clamp(view.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0018)), 1, 8);
+    const zoom = clamp(view.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0018)), 1, 10);
     const k = view.zoom / zoom;
-    view.x = at.x - (at.x - view.x) * k; view.y = at.y - (at.y - view.y) * k; view.zoom = zoom;
+    view.x = at.x - (at.x - view.x) * k; view.y = at.y - (at.y - view.y) * k; view.zoom = zoom; view.focused = null;
     tip.style.display = 'none'; apply(); render();
   }, { passive: false });
   const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
@@ -263,6 +547,7 @@ function openWorldMap(landPath, getModel, onClose) {
   function close() {
     if (!open) return;
     open = false;
+    clearInterval(ticking); clearInterval(daylight);
     removeEventListener('keydown', onKey, true);
     removeEventListener('resize', onResize);
     host.remove();
@@ -270,6 +555,14 @@ function openWorldMap(landPath, getModel, onClose) {
   }
   apply(); render(true);
   requestAnimationFrame(() => wrap.classList.add('on'));
+  loadAtlas().then((data) => {
+    if (!open) return;
+    countries = data;
+    detail = data ? 'DETAILED MAP · ' + data.length + ' COUNTRIES' : 'BASIC MAP (DETAIL DATA NOT FOUND)';
+    read.textContent = detail;
+    if (data) paintLand(data.map((c) => c.d).join(''));
+    render(true);
+  });
   return { render, close };
 }
 
@@ -277,7 +570,8 @@ function openWorldMap(landPath, getModel, onClose) {
 export function createGlobalGrid(container, options = {}) {
   const ui = shell(container, 'grid', options.width);
   const { svg } = ui;
-  let data = null, home = null, focus = null, focusTimer = 0, signature = '', map = null;
+  let data = null, home = null, focus = null, focusTimer = 0, signature = '', map = null, known = null;
+  const events = [];
   const seen = new Map();
   const overlay = ui.layer('map-overlay');
   overlay.setAttribute('clip-path', 'url(#grdclip)');
@@ -298,7 +592,8 @@ export function createGlobalGrid(container, options = {}) {
     countries.forEach((c) => { if (!used[c.country]) lines.push({ country: c.country, slot: 0, flagged: c.flagged }); });
     const recent = [...seen.keys()].filter((cc) => !counts[cc]).slice(-8);
     return {
-      home, focus, counts, lines, recent,
+      home, focus, counts, lines, recent, events,
+      list: ok ? data.connections || [] : [],
       stats: ok ? [data.total, pad(countries.length), pad(countries.filter((c) => c.flagged).length)] : ['--', '--', '--'],
       status: data && !ok ? 'NO FEED' : data && !home ? 'NO LOCATION' : '',
     };
@@ -334,6 +629,18 @@ export function createGlobalGrid(container, options = {}) {
       const now = Date.now();
       if (next && next.ok !== false) (next.countries || []).forEach((c) => { if (CENTRES[c.country]) { seen.delete(c.country); seen.set(c.country, now); } });
       seen.forEach((time, cc) => { if (now - time > RECENT_MS) seen.delete(cc); });
+      // activity feed: connections that appeared or went away since the last poll
+      if (next && next.ok !== false) {
+        const current = new Map((next.connections || []).map((c) => [c.key, c]));
+        if (known && next.geo !== 'loading') {
+          const time = new Date().toTimeString().slice(0, 8);
+          const note = (c, isOpen) => events.unshift({ time, open: isOpen, process: c.process, country: c.country, flagged: c.flagged });
+          known.forEach((c, key) => { if (!current.has(key)) note(c, false); });
+          current.forEach((c, key) => { if (!known.has(key)) note(c, true); });
+          events.length = Math.min(events.length, 40);
+        }
+        known = current;
+      }
       render();
     },
     focus(country) { focus = country; render(); clearTimeout(focusTimer); focusTimer = setTimeout(() => { focus = null; render(); }, 5000); },
@@ -354,9 +661,9 @@ export function startGlobalGrid(options = {}) {
   document.body.appendChild(slot);
   const grid = createGlobalGrid(slot);
 
-  // 330 x 198 on a 1680 x 962 window; shrinks on smaller windows
+  // 396 x 238 on a 1680 x 962 window; shrinks on smaller windows
   function layout() {
-    const width = 330 * clamp(Math.min(innerWidth / 1680, innerHeight / 962), 0.7, 1);
+    const width = 396 * clamp(Math.min(innerWidth / 1680, innerHeight / 962), 0.7, 1);
     slot.style.width = width + 'px';
     slot.firstElementChild.style.width = width + 'px';
   }
