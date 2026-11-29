@@ -779,7 +779,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const layout = startHudLayout({ chat: '.hud__panel' });
+    const layout = startHudLayout({ chat: '.hud__panel', core: '.core-canvas' });
     return () => layout.destroy();
   }, []);
 

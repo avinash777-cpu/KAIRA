@@ -1,9 +1,10 @@
-// HUD layout: same visible gap between widgets in both columns, same screen margin, chat box under Agent Cortex. Do not edit.
+// HUD layout (full screen): all widgets one width, same 12px gap and screen margin, chat box under Agent Cortex,
+// AI core shrunk just enough to stay clear of the widgets. Widget artwork is only scaled, never changed. Do not edit.
 // Usage:  import { startHudLayout } from './hud-layout.js'
-//         const layout = startHudLayout({ chat: '.chat-box-root' });   // later: layout.destroy()
+//         const layout = startHudLayout({ chat: '.chat-box-root', core: '.ai-core-root' });   // later: layout.destroy()
 const LEFT = ['.hud-weather', '#system-core-slot', '#hud-slot-net'];
 const RIGHT = ['#hud-slot-grid', '#hud-slot-airspace', '#hud-slot-cortex'];
-const TOP = 64, SIDE = 14, BOTTOM = 14, CHAT_HEIGHT = 240;
+const TOP = 64, SIDE = 14, BOTTOM = 14, GAP = 12, CHAT_MIN = 216;
 
 // box around what is really painted (widget artwork has empty space around it)
 function visibleBox(root) {
@@ -85,34 +86,57 @@ export function startHudLayout(options = {}) {
     return top + (box.bottom - box.top);
   }
 
+  function setScale(node, sx, sy) {
+    const m = state(node);
+    if (Math.abs(sx - m.sx) > 0.004 || Math.abs(sy - m.sy) > 0.004) {
+      m.sx = sx; m.sy = sy;
+      node.style.setProperty('scale', sx + ' ' + sy, 'important');
+    }
+  }
+
   function apply() {
-    // one gap for both columns: what is left after the three right widgets and the chat box, split evenly
-    const heights = RIGHT.map((selector) => { const n = document.querySelector(selector), b = n && measure(n); return b ? b.bottom - b.top : 0; });
-    const used = heights.reduce((a, b) => a + b, 0);
-    const gap = Math.max(10, (innerHeight - TOP - BOTTOM - used - CHAT_HEIGHT) / 3);
+    // natural (unscaled) painted size of every widget
+    const sizes = (list) => list.map((selector) => {
+      const node = document.querySelector(selector), box = node && measure(node);
+      if (!box) return null;
+      const m = state(node);
+      return { node, w: (box.right - box.left) / m.sx, h: (box.bottom - box.top) / m.sy };
+    });
+    const left = sizes(LEFT), right = sizes(RIGHT);
+    const ratio = (list) => list.reduce((sum, s) => sum + (s ? s.h / s.w : 0.6), 0);
+    // one width for all six widgets: grows with the screen height, but the left ones stay above the clock
+    // and the right ones leave room for the chat box
+    const limits = [innerHeight * 0.36, (innerHeight - TOP - BOTTOM - 3 * GAP - CHAT_MIN) / ratio(right)];
+    const clock = options.clock !== null && document.querySelector(options.clock || '.hud-clock');
+    const clockBox = clock && measure(clock);
+    if (clockBox && clockBox.top > innerHeight / 2) limits.push((clockBox.top - TOP - 3 * GAP) / ratio(left));
+    const width = Math.max(260, Math.floor(Math.min(...limits)));
     let rightBottom = TOP;
-    for (const [list, side] of [[LEFT, 'left'], [RIGHT, 'right']]) {
+    for (const [list, side] of [[left, 'left'], [right, 'right']]) {
       let top = TOP;
-      for (const selector of list) {
-        const node = document.querySelector(selector);
-        const bottom = node && place(node, top, side);
-        if (bottom) top = bottom + gap;
+      for (const s of list) {
+        if (!s) continue;
+        setScale(s.node, width / s.w, width / s.w);
+        const bottom = place(s.node, top, side);
+        if (bottom) top = bottom + GAP;
       }
       if (side === 'right') rightBottom = top;
+    }
+    // the AI core shrinks only as much as needed to stay clear of both columns
+    const core = options.core && document.querySelector(options.core);
+    if (core) {
+      const room = document.documentElement.clientWidth / 2 - SIDE - width - 10;
+      const k = Math.max(0.8, Math.min(1, room / (innerHeight * 0.462)));
+      setScale(core, k, k);
     }
     const chat = options.chat && document.querySelector(options.chat);
     if (!chat) return;
     const box = measure(chat);
     if (!box) return;
-    const m = state(chat);
     // shrink only if it cannot fit under Agent Cortex; slightly narrower so it stays off the centre rings
-    const natural = (box.bottom - box.top) / m.sy;
+    const natural = (box.bottom - box.top) / state(chat).sy;
     const sy = Math.max(0.7, Math.min(1, (innerHeight - BOTTOM - rightBottom) / natural));
-    const sx = Math.min(0.95, sy);
-    if (Math.abs(sy - m.sy) > 0.003 || Math.abs(sx - m.sx) > 0.003) {
-      m.sx = sx; m.sy = sy;
-      chat.style.setProperty('scale', sx + ' ' + sy, 'important');
-    }
+    setScale(chat, Math.min(0.95, sy), sy);
     place(chat, rightBottom, 'right');
   }
 
