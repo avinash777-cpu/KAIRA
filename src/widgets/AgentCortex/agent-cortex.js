@@ -95,13 +95,6 @@ function withoutModel(entry, model) {
   if (model) message = message.split(model).join('model');
   return message.replace(/[\w.\/:-]*nemotron[\w.\/:-]*/gi, 'model');
 }
-const QUIET_LIMIT = 90000;
-function settle(next) {
-  if (!next || !next.stage) return next;
-  const last = next.log && next.log.length ? next.log[next.log.length - 1].at : 0;
-  if (!last || Date.now() - last < QUIET_LIMIT) return next;
-  return { ...next, stage: null, stale: true, elapsedMs: null };
-}
 export function createAgentCortex(container, options = {}) {
   const ui = shell(container, 'cortex', options.width);
   const { svg } = ui;
@@ -154,7 +147,7 @@ export function createAgentCortex(container, options = {}) {
     const current = ok ? data.stage : null, visited = (ok && data.visited) || [];
     const next = JSON.stringify([current, visited]);
     if (next !== signature) { signature = next; drawPipeline(current, visited); }
-    const banner = !data ? 'CONNECTING' : !ok ? 'NO FEED' : current === 'tool' && data.tool ? 'RUNNING: ' + data.tool.toUpperCase() : current ? NAMES[current] : ok && data.stale ? 'NO RESPONSE' : ok && data.log && data.log.length && data.log[data.log.length - 1].tag === 'FAIL' ? 'LAST RUN FAILED' : 'STANDBY';
+    const banner = !data ? 'CONNECTING' : !ok ? 'NO FEED' : current === 'tool' && data.tool ? 'RUNNING: ' + data.tool.toUpperCase() : current ? NAMES[current] : ok && data.log && data.log.length && data.log[data.log.length - 1].tag === 'FAIL' ? 'LAST RUN FAILED' : 'STANDBY';
     ui.text('running-banner', banner);
     const seconds = ok && num(data.elapsedMs) ? data.elapsedMs / 1000 : null;
     const elapsed = seconds === null ? '--' : pad(Math.floor(seconds / 60)) + ':' + (seconds % 60).toFixed(1).padStart(4, '0');
@@ -182,7 +175,7 @@ export function createAgentCortex(container, options = {}) {
     cursor.setAttribute('x', Math.min(402, 128 + last.getComputedTextLength()));
   }
   const destroy = live(ui, render);
-  return { update(next) { data = settle(next); render(); }, destroy };
+  return { update(next) { data = next; render(); }, destroy };
 }
 
 /* ====================== BROWSER AGENT EVENTS ====================== */

@@ -665,9 +665,8 @@ export class ResponseService extends EventEmitter {
   ): Promise<void> {
     this.validateRequest(request);
     agent.start(request.message);
-    let ended = false;
-    try {
-      const responseId = crypto.randomUUID();
+
+    const responseId = crypto.randomUUID();
     let seq = 0;
     let cancelled = false;
     let terminal = false;
@@ -775,7 +774,6 @@ export class ResponseService extends EventEmitter {
 
     if (!this.config.assistantApiKey) {
       agent.error('No assistant API key configured.');
-      ended = true;
       const frame = sseFrame('response_error', {
         type: 'response_error',
         responseId,
@@ -937,7 +935,6 @@ export class ResponseService extends EventEmitter {
           return;
         }
         agent.error(err.message);
-        ended = true;
         const frame = sseFrame('response_error', {
           type: 'response_error',
           responseId,
@@ -952,7 +949,6 @@ export class ResponseService extends EventEmitter {
       } else {
         const message = err instanceof Error ? err.message : 'unexpected error';
         agent.error(message);
-        ended = true;
         const frame = sseFrame('response_error', {
           type: 'response_error',
           responseId,
@@ -976,7 +972,6 @@ export class ResponseService extends EventEmitter {
 
     agent.speak(finalText.slice(0, 120));
     agent.done();
-    ended = true;
 
     terminal = true;
     const frame = sseFrame('response_completed', {
@@ -990,10 +985,7 @@ export class ResponseService extends EventEmitter {
     try { writeSse(res, frame); } catch { /* ignore */ }
     this.emit('event', frame as unknown as ResponseEvent);
     cleanup();
-  } finally {
-    if (!ended) agent.done();
   }
-}
 
   /**
    * Cancel an in-flight response by id. Safe to call on unknown ids.
