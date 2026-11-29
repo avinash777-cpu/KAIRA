@@ -109,6 +109,7 @@ src/
 ## Data credits
 
 - IP Geolocation by DB-IP (https://db-ip.com)
+- Weather by Open-Meteo (https://open-meteo.com). City name by BigDataCloud (https://www.bigdatacloud.com).
 
 ## Security
 

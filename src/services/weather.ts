@@ -1,6 +1,8 @@
 /**
  * Real weather via Open-Meteo (no API key required).
  * Docs: https://open-meteo.com/en/docs
+ * City name: BigDataCloud client-side reverse geocoding (no API key), browser only,
+ * for this device's current location.
  */
 
 export interface WeatherDay {
@@ -18,6 +20,17 @@ export interface WeatherResult {
   hi: string;
   lo: string;
   days: WeatherDay[];
+  // Optional details: left undefined when a service does not return them.
+  city?: string;
+  country?: string;
+  feelsLike?: number;
+  rainChance?: number;
+  humidity?: number;
+  windSpeed?: number;
+  windDirection?: number;
+  pressure?: number;
+  uv?: number;
+  hourly?: { temperature_2m: number[] };
 }
 
 export interface WeatherError {
@@ -66,6 +79,27 @@ function geolocate(): Promise<GeolocationPosition> {
   });
 }
 
+function num(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/** City name for the widget header. Never fails the weather request. */
+async function fetchPlace(lat: number, lon: number): Promise<{ city?: string; country?: string }> {
+  try {
+    const url = 'https://api.bigdatacloud.net/data/reverse-geocode-client'
+      + `?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&localityLanguage=en`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return {};
+    const place = await res.json();
+    return {
+      city: place.city || place.locality || place.principalSubdivision || undefined,
+      country: place.countryCode || undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
 export async function fetchWeather(): Promise<WeatherResponse> {
   let lat: number;
   let lon: number;
@@ -85,9 +119,12 @@ export async function fetchWeather(): Promise<WeatherResponse> {
   try {
     const base = (import.meta.env.VITE_WEATHER_API_BASE as string | undefined) || 'https://api.open-meteo.com';
     const url = `${base}/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}`
-      + '&current=temperature_2m,weather_code'
-      + '&daily=temperature_2m_max,temperature_2m_min,weather_code'
+      + '&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,'
+      + 'wind_speed_10m,wind_direction_10m,pressure_msl'
+      + '&hourly=temperature_2m,uv_index'
+      + '&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max'
       + '&forecast_days=5&timezone=auto';
+    const placeRequest = fetchPlace(lat, lon);
     const res = await fetch(url);
     if (!res.ok) return { ok: false, reason: 'network', message: `Weather service ${res.status}` };
     const data = await res.json();
@@ -105,8 +142,25 @@ export async function fetchWeather(): Promise<WeatherResponse> {
       };
     });
 
+    // hourly arrays start at 00:00 today, in the location's own time
+    const hourTimes: string[] = data.hourly?.time ?? [];
+    const thisHour = String(data.current.time ?? '').slice(0, 13);
+    const hourIndex = hourTimes.findIndex((t) => t.slice(0, 13) === thisHour);
+    const temps: number[] = data.hourly?.temperature_2m ?? [];
+    const place = await placeRequest;
+
     return {
       ok: true,
+      ...place,
+      feelsLike: num(data.current.apparent_temperature),
+      rainChance: num(data.daily.precipitation_probability_max?.[0]),
+      humidity: num(data.current.relative_humidity_2m),
+      windSpeed: num(data.current.wind_speed_10m),
+      windDirection: num(data.current.wind_direction_10m),
+      pressure: num(data.current.pressure_msl),
+      uv: num(data.hourly?.uv_index?.[hourIndex]),
+      // midnight to midnight: the 25 points the 24h curve is drawn from
+      hourly: { temperature_2m: temps.slice(0, 25) },
       temp,
       label: cur.label,
       hi: `${Math.round(data.daily.temperature_2m_max[0])}°`,
