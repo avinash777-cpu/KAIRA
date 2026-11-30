@@ -1,9 +1,13 @@
-// HUD layout: same visible gap between widgets in both columns, same screen margin, chat box under Agent Cortex. Do not edit.
+// HUD layout: adapts to any window or display size. Widgets, clock and chat box are only resized and moved
+// (artwork unchanged), gaps stay even in both columns, and the AI core is resized to stay centred and clear. Do not edit.
 // Usage:  import { startHudLayout } from './hud-layout.js'
 //         const layout = startHudLayout({ chat: '.chat-box-root' });   // later: layout.destroy()
 const LEFT = ['.hud-weather', '#system-core-slot', '#hud-slot-net'];
 const RIGHT = ['#hud-slot-grid', '#hud-slot-airspace', '#hud-slot-cortex'];
-const TOP = 64, SIDE = 14, BOTTOM = 14, CHAT_HEIGHT = 240;
+const CLOCK = '.hud-clock', CORE = '[data-region="core"]', TOPBAR = '[data-region="topbar"]';
+// these may re-read their own on-screen size, so their layout width is held fixed while they are scaled
+const PINNED = ['.hud-weather', CLOCK];
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
 // box around what is really painted (widget artwork has empty space around it)
 function visibleBox(root) {
@@ -51,8 +55,18 @@ function visibleBox(root) {
 let running = null;
 export function startHudLayout(options = {}) {
   if (running) running.destroy();
-  const moved = new Map(); // element -> { x, y, sx, sy, original }
-
+  const moved = new Map(); // element -> { x, y, s, original }
+  const pins = new Map();  // selector -> fixed layout width
+  const sheet = document.createElement('style');
+  sheet.id = 'hud-layout-style';
+  document.head.appendChild(sheet);
+  let coreMargin = [0, 0];
+  function writeSheet() {
+    let css = '';
+    for (const [selector, width] of pins) css += selector + '{width:' + width + 'px!important;white-space:nowrap}';
+    if (coreMargin[0] || coreMargin[1]) css += CORE + '{margin:' + coreMargin[1] + 'px ' + coreMargin[0] + 'px!important;width:auto!important;height:auto!important;align-self:stretch!important;justify-self:stretch!important}';
+    if (sheet.textContent !== css) sheet.textContent = css;
+  }
   // measuring every shape is costly, so remember the result until the element changes size (or 3 seconds pass)
   const cache = new Map();
   function measure(node) {
@@ -67,69 +81,131 @@ export function startHudLayout(options = {}) {
     let m = moved.get(node);
     if (!m) {
       const [x = 0, y = 0] = getComputedStyle(node).translate.split(' ').map((v) => parseFloat(v) || 0);
-      m = { x, y, sx: 1, sy: 1, original: { translate: node.style.translate, scale: node.style.scale } };
+      m = { x, y, s: 1, original: { translate: node.style.translate, scale: node.style.scale, transition: node.style.transition } };
       moved.set(node, m);
+      node.style.setProperty('transition', 'none', 'important');
     }
     return m;
   }
-  // move an element so its painted box starts at `top` and touches the wanted side
-  function place(node, top, side) {
+  // the element with its natural (unscaled) painted size, or null while it is not on screen
+  function item(selector) {
+    const node = selector && document.querySelector(selector);
+    if (!node) return null;
+    if (PINNED.includes(selector) && !pins.has(selector) && node.offsetWidth > 0) { pins.set(selector, node.offsetWidth); writeSheet(); }
+    const box = measure(node);
+    if (!box) return null;
+    const m = state(node);
+    return { node, w: (box.right - box.left) / m.s, h: (box.bottom - box.top) / m.s };
+  }
+  function resize(node, s) {
+    const m = state(node);
+    if (Math.abs(s - m.s) > 0.003 || node.style.scale === '') {
+      m.s = s;
+      node.style.setProperty('scale', String(s), 'important');
+    }
+  }
+  // move an element so its painted box lands exactly where asked: x is 'left' or 'right', y is a top or bottom edge
+  function place(node, side, margin, y, fromBottom) {
     const m = state(node), box = measure(node);
     if (!box) return null;
-    const dx = side === 'left' ? SIDE - box.left : document.documentElement.clientWidth - SIDE - box.right;
-    const dy = top - box.top;
-    if (Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25) {
-      m.x += dx; m.y += dy;
+    const dx = side === 'left' ? margin - box.left : document.documentElement.clientWidth - margin - box.right;
+    const dy = fromBottom ? y - box.bottom : y - box.top;
+    // read the position actually applied, so a restyle by the app is corrected instead of added twice
+    const [x0 = 0, y0 = 0] = getComputedStyle(node).translate.split(' ').map((v) => parseFloat(v) || 0);
+    if (Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25 || !node.style.translate) {
+      m.x = x0 + dx; m.y = y0 + dy;
       node.style.setProperty('translate', m.x + 'px ' + m.y + 'px', 'important');
     }
-    return top + (box.bottom - box.top);
+    return fromBottom ? y - (box.bottom - box.top) : y + (box.bottom - box.top);
   }
 
   function apply() {
-    // one gap for both columns: what is left after the three right widgets and the chat box, split evenly
-    const heights = RIGHT.map((selector) => { const n = document.querySelector(selector), b = n && measure(n); return b ? b.bottom - b.top : 0; });
-    const used = heights.reduce((a, b) => a + b, 0);
-    const gap = Math.max(10, (innerHeight - TOP - BOTTOM - used - CHAT_HEIGHT) / 3);
-    let rightBottom = TOP;
-    for (const [list, side] of [[LEFT, 'left'], [RIGHT, 'right']]) {
-      let top = TOP;
-      for (const selector of list) {
-        const node = document.querySelector(selector);
-        const bottom = node && place(node, top, side);
-        if (bottom) top = bottom + gap;
+    const W = document.documentElement.clientWidth, H = innerHeight;
+    // spacing grows and shrinks with the screen
+    const gap = clamp(Math.round(H / 88), 6, 20), side = gap + 2;
+    const bar = document.querySelector(TOPBAR);
+    const top = (bar ? bar.getBoundingClientRect().bottom : 53) + gap;
+    const screenScale = clamp(Math.min(W / 1680, H / 962), 0.55, 1.6);
+
+    const left = LEFT.map(item), right = RIGHT.map(item), clock = item(CLOCK);
+    const ratio = (list) => list.reduce((sum, i) => sum + (i ? i.h / i.w : 0.59), 0);
+
+    // clock: bottom-left corner
+    let clockTop = H - side - 200 * screenScale;
+    if (clock) {
+      const s = Math.min(screenScale, (W * 0.3) / clock.w);
+      resize(clock.node, s);
+      place(clock.node, 'left', side, H - side, true);
+      clockTop = H - side - clock.h * s;
+    }
+
+    // one width for all six widgets: as large as the height allows, balanced against the size of the AI core
+    const core = document.querySelector(CORE);
+    let centre = W / 2, radius = 0, natural = null;
+    if (core) {
+      const r = core.getBoundingClientRect();
+      natural = [core.offsetWidth + 2 * coreMargin[0], core.offsetHeight + 2 * coreMargin[1]];
+      centre = r.left + r.width / 2;
+      radius = 0.49 * Math.min(natural[0], natural[1]);
+    }
+    const half = Math.min(centre, W - centre);
+    const besideCore = (k) => half - side - 10 - k * radius;
+    const byLeft = (clockTop - gap - top - 2 * gap) / ratio(left);
+    const byRight = (H - side - 0.2 * H - top - 3 * gap) / ratio(right);
+    let width = Math.min(byLeft, byRight);
+    if (radius) width = Math.min(width, Math.max(besideCore(0.9), Math.min(byLeft, W * 0.21)), besideCore(0.65));
+    width = Math.floor(clamp(width, 180, W * 0.3));
+
+    let rightBottom = top;
+    for (const [list, edge] of [[left, 'left'], [right, 'right']]) {
+      let y = top;
+      for (const i of list) {
+        if (!i) continue;
+        resize(i.node, width / i.w);
+        const bottom = place(i.node, edge, side, y);
+        if (bottom) y = bottom + gap;
       }
-      if (side === 'right') rightBottom = top;
+      if (edge === 'right') rightBottom = y;
     }
-    const chat = options.chat && document.querySelector(options.chat);
-    if (!chat) return;
-    const box = measure(chat);
-    if (!box) return;
-    const m = state(chat);
-    // shrink only if it cannot fit under Agent Cortex; slightly narrower so it stays off the centre rings
-    const natural = (box.bottom - box.top) / m.sy;
-    const sy = Math.max(0.7, Math.min(1, (innerHeight - BOTTOM - rightBottom) / natural));
-    const sx = Math.min(0.95, sy);
-    if (Math.abs(sy - m.sy) > 0.003 || Math.abs(sx - m.sx) > 0.003) {
-      m.sx = sx; m.sy = sy;
-      chat.style.setProperty('scale', sx + ' ' + sy, 'important');
+
+    // the AI core cell gets equal margins on opposite sides, so the rings change size but stay exactly centred
+    if (core && radius) {
+      const k = clamp((half - side - 10 - width) / radius, 0.5, 1);
+      const next = [Math.round((1 - k) * natural[0] / 2), Math.round((1 - k) * natural[1] / 2)];
+      if (Math.abs(next[0] - coreMargin[0]) > 1 || Math.abs(next[1] - coreMargin[1]) > 1) { coreMargin = next; writeSheet(); }
     }
-    place(chat, rightBottom, 'right');
+
+    // chat box: directly under Agent Cortex, as large as fits there
+    const chat = item(options.chat);
+    if (chat) {
+      resize(chat.node, clamp(Math.min((H - side - rightBottom) / chat.h, (width * 1.15) / chat.w), 0.5, 1.6));
+      place(chat.node, 'right', side, rightBottom);
+    }
   }
 
-  let queued = false;
-  const soon = () => { cache.clear(); if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; apply(); }); } };
+  let timers = [];
+  // after a window change, settle quickly instead of waiting for the next regular check
+  const settle = () => {
+    cache.clear();
+    timers.forEach(clearTimeout);
+    timers = [0, 60, 160, 400, 900].map((ms) => setTimeout(apply, ms));
+  };
   // the chat box appears and grows while the app runs, so check often
   const timer = setInterval(apply, 300);
-  addEventListener('resize', soon);
-  soon();
+  addEventListener('resize', settle);
+  document.addEventListener('fullscreenchange', settle);
+  settle();
 
   const instance = {
     destroy() {
       clearInterval(timer);
-      removeEventListener('resize', soon);
-      for (const [node, m] of moved) { node.style.translate = m.original.translate; node.style.scale = m.original.scale; }
+      timers.forEach(clearTimeout);
+      removeEventListener('resize', settle);
+      document.removeEventListener('fullscreenchange', settle);
+      for (const [node, m] of moved) Object.assign(node.style, m.original);
       moved.clear();
       cache.clear();
+      sheet.remove();
       if (running === instance) running = null;
     },
   };
