@@ -384,16 +384,38 @@ class TtsController {
     for (const item of this.queue.slice(0, TTS_PREFETCH_AHEAD)) {
       if (this.prefetches.has(item)) continue;
       const abort = new AbortController();
-      const promise = ttsClient.synthesize({
-        text: item.text,
-        lang: item.lang,
-        voice: item.voice,
-        rate: item.rate,
-        pitch: item.pitch,
-        signal: abort.signal,
-      });
+      const promise = this.requestAudio(item, abort.signal);
       void promise.catch(() => {});
       this.prefetches.set(item, { generation, abort, promise });
+    }
+  }
+
+  /**
+   * Retries inside the request itself, so a sentence prepared ahead recovers
+   * while earlier audio is still playing instead of when its turn comes.
+   */
+  private async requestAudio(item: QueueItem, signal: AbortSignal): Promise<ArrayBuffer> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await ttsClient.synthesize({
+          text: item.text,
+          lang: item.lang,
+          voice: item.voice,
+          rate: item.rate,
+          pitch: item.pitch,
+          signal,
+        });
+      } catch (error) {
+        if (signal.aborted || attempt >= TTS_SENTENCE_ATTEMPTS) throw error;
+        console.warn(
+          `[KAIRA tts] Retrying sentence (attempt ${attempt + 1}): ${describeTtsFailure(error)}`,
+        );
+        // The first retry is immediate; later ones give the voice service a moment.
+        if (attempt > 1) {
+          await new Promise((resolve) => setTimeout(resolve, TTS_RETRY_DELAY_MS));
+          if (signal.aborted) throw error;
+        }
+      }
     }
   }
 
@@ -415,11 +437,7 @@ class TtsController {
       const bridge = this.mode === 'reply';
       let played = false;
       let failure: unknown = null;
-      for (let attempt = 0; attempt < TTS_SENTENCE_ATTEMPTS; attempt += 1) {
-        if (attempt > 0 && attempt === TTS_SENTENCE_ATTEMPTS - 1) {
-          await new Promise((resolve) => setTimeout(resolve, TTS_RETRY_DELAY_MS));
-          if (generation !== this.generation) break;
-        }
+      for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
           const prefetched = attempt === 0 ? this.takePrefetch(item) : null;
           await this.synthesizeAndPlay(item, generation, bridge, prefetched);
@@ -428,6 +446,8 @@ class TtsController {
         } catch (error) {
           failure = error;
           if (generation !== this.generation) break;
+          // The voice request has already used all of its own retries.
+          if (error instanceof TtsRequestError) break;
         }
       }
       if (generation !== this.generation) break;
@@ -462,16 +482,7 @@ class TtsController {
     if (!prefetched) this.activeAbort = abort;
     try {
       if (prefetched && prefetched.generation !== generation) throw new Error('tts_stale_prefetch');
-      const request = prefetched
-        ? prefetched.promise
-        : ttsClient.synthesize({
-          text: item.text,
-          lang: item.lang,
-          voice: item.voice,
-          rate: item.rate,
-          pitch: item.pitch,
-          signal: abort.signal,
-        });
+      const request = prefetched ? prefetched.promise : this.requestAudio(item, abort.signal);
       // Requested after the current sentence so it keeps first place.
       this.currentRequested = true;
       this.fillPrefetch(generation);

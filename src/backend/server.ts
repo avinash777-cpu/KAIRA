@@ -23,6 +23,7 @@ import { BackendConfig, ResponseRequest } from './types';
 import { getSystemMetrics } from './systemMetrics';
 import {
   TtsRateLimiter,
+  describeSynthesisError,
   TtsService,
   TtsValidationError,
   validateTtsRequest,
@@ -223,6 +224,7 @@ export function createBackendServer(
         return;
       }
 
+      const synthesisStartedAt = Date.now();
       try {
         const audio = await tts.synthesize(input);
         res.writeHead(200, {
@@ -234,8 +236,11 @@ export function createBackendServer(
           'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
         });
         res.end(audio);
-      } catch {
+      } catch (err) {
         // Never echo the spoken text or provider internals.
+        console.warn(
+          `[KAIRA tts] synthesis failed lang=${input.lang} after ${Date.now() - synthesisStartedAt}ms: ${describeSynthesisError(err)}`,
+        );
         sendJson(res, 502, { error: { code: 'tts_unavailable' } });
       }
       return;

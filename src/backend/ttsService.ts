@@ -139,6 +139,18 @@ export function validateTtsRequest(body: unknown): TtsSynthesisInput {
   };
 }
 
+/** Reason for a synthesis failure that is safe to log: never the raw message. */
+export function describeSynthesisError(error: unknown): string {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  if (message === 'tts_empty_audio') return 'empty audio';
+  if (/time(?:d)?\s?out/i.test(message)) return 'timeout';
+  const status = /server response:\s*(\d{3})/i.exec(message)?.[1];
+  if (status) return `voice service status ${status}`;
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === 'string' && /^[A-Z_]{3,40}$/.test(code)) return code;
+  return 'unknown error';
+}
+
 export class TtsService {
   constructor(private readonly synthesizer: TtsSynthesizer = new EdgeTtsSynthesizer()) {}
 
