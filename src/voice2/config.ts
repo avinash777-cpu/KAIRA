@@ -169,4 +169,7 @@ export const TTS_MIN_SENTENCE_WORDS = 3;
 export const TTS_MAX_SENTENCE_CHARS = 240;
 /** Sentences synthesized in advance of the one being played. */
 export const TTS_PREFETCH_AHEAD = 2;
+/** Tries per sentence before it is skipped; the last one waits first. */
+export const TTS_SENTENCE_ATTEMPTS = 3;
+export const TTS_RETRY_DELAY_MS = 600;
 export const TTS_ENABLED_STORAGE_KEY = 'kairaTtsEnabled';

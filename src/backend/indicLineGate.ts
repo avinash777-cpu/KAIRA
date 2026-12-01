@@ -1,6 +1,7 @@
 /**
- * Releases a streamed Hindi/Telugu reply one sentence or line at a time, after
- * each piece passes the script check, instead of waiting for the whole answer.
+ * Releases a streamed Hindi/Telugu reply one sentence or line at a time instead
+ * of waiting for the whole answer. The script check decides only on the opening
+ * piece; once that passes, nothing is withheld, so a reply is never cut short.
  */
 
 const BOUNDARY = /\n\s*|[.!?\u0964]+(?=\s)\s*/u;
@@ -13,7 +14,8 @@ export class IndicLineGate {
   /** True when the opening piece failed, so the whole reply can be retried. */
   rejected = false;
   accepted = 0;
-  dropped = 0;
+  /** Later pieces that failed the script check but were still released. */
+  mismatched = 0;
 
   constructor(
     private readonly isValid: (text: string) => boolean,
@@ -48,13 +50,13 @@ export class IndicLineGate {
       return;
     }
     this.held = '';
-    if (this.isValid(candidate)) {
-      this.accepted += 1;
-      this.release(candidate);
-    } else if (this.accepted === 0) {
+    const valid = this.isValid(candidate);
+    if (!valid && this.accepted === 0) {
       this.rejected = true;
-    } else {
-      this.dropped += 1;
+      return;
     }
+    if (!valid) this.mismatched += 1;
+    this.accepted += 1;
+    this.release(candidate);
   }
 }

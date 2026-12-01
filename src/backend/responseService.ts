@@ -393,6 +393,9 @@ export class ExternalAssistantProvider implements AssistantProvider {
               }
             }
             if (finishReason && finishReason !== null) {
+              if (finishReason === 'length') {
+                console.warn('[KAIRA reply] Reply was cut off at the model token limit');
+              }
               flushThinking();
               return chunks.join('');
             }
@@ -879,8 +882,8 @@ export class ResponseService extends EventEmitter {
           gate.flush();
           if (gate.accepted > 0) {
             agent.verify('native ' + scriptName + ' script check');
-            if (gate.dropped > 0) {
-              emitDebug(model, `dropped ${gate.dropped} non-${scriptName} line(s)`, false);
+            if (gate.mismatched > 0) {
+              emitDebug(model, `kept ${gate.mismatched} line(s) with non-${scriptName} characters`, false);
             }
             providerError = null;
             break;

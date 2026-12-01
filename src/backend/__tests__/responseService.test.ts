@@ -119,7 +119,14 @@ describe('ResponseService validation', () => {
 });
 
 describe('ResponseService not configured (missing API key)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('emits a not_configured error and never fabricates text', async () => {
+    // A real key in .env or the shell must not leak into this test.
+    vi.stubEnv('NVIDIA_API_KEY', '');
+    vi.stubEnv('ASSISTANT_API_KEY', '');
     const svc = new ResponseService({ assistantApiBase: 'http://x' }); // no assistantApiKey
     expect(svc.isConfigured).toBe(false);
 

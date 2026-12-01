@@ -190,6 +190,13 @@ describe('App smoke test', () => {
       updatePlaybackRate: vi.fn(),
     } as unknown as Animation));
 
+    // jsdom has no SVG layout engine; the HUD widgets measure their text.
+    Object.assign(SVGElement.prototype, {
+      getComputedTextLength: () => 0,
+      getBBox: () => ({ x: 0, y: 0, width: 0, height: 0 }),
+      getScreenCTM: () => null,
+    });
+
     // @ts-expect-error - test mock for canvas context
     HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
       fillRect: vi.fn(),

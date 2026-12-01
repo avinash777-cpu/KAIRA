@@ -17,6 +17,8 @@ import {
   TTS_MAX_SENTENCE_CHARS,
   TTS_MIN_SENTENCE_WORDS,
   TTS_PREFETCH_AHEAD,
+  TTS_RETRY_DELAY_MS,
+  TTS_SENTENCE_ATTEMPTS,
   VOICE_NAMES,
 } from '../config';
 import { mic } from '../audio/mic';
@@ -60,6 +62,8 @@ interface QueueItem {
   rate?: string;
   pitch?: string;
   lineIndex: number;
+  /** When the sentence text became available (for gap timing). */
+  queuedAt?: number;
 }
 
 interface Prefetch {
@@ -124,6 +128,7 @@ class TtsController {
   /** True once the sentence now being handled has been requested. */
   private currentRequested = false;
   private activeSource: AudioBufferSourceNode | null = null;
+  private lastClipEndedAt: number | null = null;
   private finishActivePlayback: (() => void) | null = null;
   private ownedContext: AudioContext | null = null;
 
@@ -217,6 +222,7 @@ class TtsController {
     if (this.mode !== 'reply') {
       this.mode = 'reply';
       this.nextLineIndex = 0;
+      this.lastClipEndedAt = null;
       this.replyLang = replyLang ?? null;
       this.setSnapshot({
         error: null,
@@ -314,6 +320,7 @@ class TtsController {
         rate: settings.rate,
         pitch: settings.pitch,
         lineIndex,
+        queuedAt: performance.now(),
       });
     }
   }
@@ -408,7 +415,11 @@ class TtsController {
       const bridge = this.mode === 'reply';
       let played = false;
       let failure: unknown = null;
-      for (let attempt = 0; attempt < 2; attempt += 1) {
+      for (let attempt = 0; attempt < TTS_SENTENCE_ATTEMPTS; attempt += 1) {
+        if (attempt > 0 && attempt === TTS_SENTENCE_ATTEMPTS - 1) {
+          await new Promise((resolve) => setTimeout(resolve, TTS_RETRY_DELAY_MS));
+          if (generation !== this.generation) break;
+        }
         try {
           const prefetched = attempt === 0 ? this.takePrefetch(item) : null;
           await this.synthesizeAndPlay(item, generation, bridge, prefetched);
@@ -477,7 +488,7 @@ class TtsController {
       const decoded = await ctx.decodeAudioData(audio);
       if (generation !== this.generation) return;
       this.fillPrefetch(generation);
-      await this.playBuffer(ctx, decoded, generation, bridge, item.lineIndex);
+      await this.playBuffer(ctx, decoded, generation, bridge, item);
     } finally {
       this.currentRequested = false;
       if (!prefetched && this.activeAbort === abort) this.activeAbort = null;
@@ -490,7 +501,7 @@ class TtsController {
     buffer: AudioBuffer,
     generation: number,
     bridge: boolean,
-    lineIndex: number,
+    item: QueueItem,
   ): Promise<void> {
     return new Promise((resolve, reject) => {
       if (generation !== this.generation) {
@@ -521,6 +532,7 @@ class TtsController {
           clearTimeout(watchdog);
           watchdog = null;
         }
+        if (generation === this.generation) this.lastClipEndedAt = performance.now();
         if (this.activeSource === source) this.activeSource = null;
         if (this.finishActivePlayback === settle) this.finishActivePlayback = null;
         try {
@@ -553,9 +565,25 @@ class TtsController {
       }
 
       if (this.snapshot.state !== 'speaking') this.setSnapshot({ state: 'speaking' });
-      if (this.mode === 'reply') this.setSnapshot({ spokenLine: lineIndex });
+      if (this.mode === 'reply') {
+        this.setSnapshot({ spokenLine: item.lineIndex });
+        this.logGap(item, buffer.duration, range.duration);
+      }
       if (bridge) this.startVoiceSpeaking();
     });
+  }
+
+  /** Timing only, never the spoken text: shows where a pause comes from. */
+  private logGap(item: QueueItem, clipSeconds: number, playSeconds: number): void {
+    const endedAt = this.lastClipEndedAt;
+    if (endedAt === null) return;
+    const gap = performance.now() - endedAt;
+    const textWait = Math.min(gap, Math.max(0, (item.queuedAt ?? endedAt) - endedAt));
+    console.log(
+      `[KAIRA tts] gap lang=${item.lang} total=${Math.round(gap)}ms`
+      + ` textWait=${Math.round(textWait)}ms audioWait=${Math.round(gap - textWait)}ms`
+      + ` clip=${clipSeconds.toFixed(2)}s trimmed=${(clipSeconds - playSeconds).toFixed(2)}s`,
+    );
   }
 
   private async getContext(): Promise<AudioContext> {
