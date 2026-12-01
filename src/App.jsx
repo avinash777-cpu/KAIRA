@@ -56,6 +56,8 @@ import { startGlobalGrid } from './widgets/GlobalGrid/global-grid.js';
 import { startAgentCortex } from './widgets/AgentCortex/agent-cortex.js';
 import { startHudLayout } from './layout/hud-layout.js';
 import { startAirspace } from './widgets/Airspace/airspace.js';
+import { startKairaChat } from './chat/kaira-chat.js';
+import { startHudTopbar } from './topbar/hud-topbar.js';
 
 const ICON_MAP = {
   Home, File, Layout, Globe, BookOpen, Code, Settings, Zap, Shield, PlaySquare,
@@ -786,6 +788,29 @@ export default function App() {
   useEffect(() => {
     const air = startAirspace({ api: 'http://127.0.0.1:8787' });
     return () => air.destroy();
+  }, []);
+
+  useEffect(() => {
+    const chat = startKairaChat({
+      chat: '.hud__panel',
+      connector: '.hud-wire',
+      messages: { row: '.hud__message', role: '.hud__label', text: '.hud__text' },
+      status: '.hud__processing',
+    });
+    return () => chat.destroy();
+  }, []);
+
+  useEffect(() => {
+    const topbar = startHudTopbar({
+      bar: 'header[data-region="topbar"]',
+      status: '.top-online',
+      search: '.top-search',
+      searchIcon: '.top-search > svg',
+      theme: 'button[aria-label="Toggle display mode"]',
+      fullscreen: 'button[aria-label="Toggle fullscreen"]',
+      state: '[title="Voice state"]',
+    });
+    return () => topbar.destroy();
   }, []);
 
   // Ctrl/Cmd+Shift+D toggles the hidden core-state debug panel.
