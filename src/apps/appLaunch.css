@@ -1,0 +1,57 @@
+.app-launch {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.app-launch__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 28px 40px 24px;
+  background: rgba(0, 0, 0, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 40px rgba(255, 255, 255, 0.12);
+  animation: app-launch-in 260ms ease-out both;
+}
+.app-launch__icon {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font: 700 56px 'Orbitron', sans-serif;
+}
+.app-launch__icon img { width: 100%; height: 100%; object-fit: contain; }
+.app-launch__ring {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  width: 144px;
+  height: 144px;
+  margin-left: -72px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 50%;
+  animation: app-launch-pulse 1.4s ease-out infinite;
+}
+.app-launch__label {
+  font: 500 13px 'Share Tech Mono', ui-monospace, Menlo, monospace;
+  letter-spacing: 0.22em;
+  color: #fff;
+  text-transform: uppercase;
+}
+.app-launch[data-phase='done'] .app-launch__card { animation: app-launch-out 800ms ease-in forwards; }
+.app-launch[data-phase='failed'] .app-launch__ring { animation: none; opacity: 0.3; }
+@keyframes app-launch-in { from { opacity: 0; transform: scale(0.86); } to { opacity: 1; transform: scale(1); } }
+@keyframes app-launch-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.12); } }
+@keyframes app-launch-pulse { from { opacity: 0.8; transform: scale(0.75); } to { opacity: 0; transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) {
+  .app-launch__card, .app-launch__ring { animation: none !important; }
+}

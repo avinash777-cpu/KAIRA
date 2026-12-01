@@ -42,6 +42,8 @@ import { CoreStateController } from "./components/AICore3D";
 import { createAssistantService } from "./services/assistant";
 import { detectLanguage } from "./shared/language";
 import { ttsController, useTts } from "./voice2/tts";
+import { handleOpenApp } from "./apps/appLaunch";
+import AppLaunchPopup from "./apps/AppLaunchPopup";
 import { voiceSession, setVoiceCommandHandler } from "./voice2/session";
 import { startVoiceBootstrap } from "./voice2/session/voiceBootstrap";
 import { useVoiceStateLabel } from "./voice2/session/useVoiceStateLabel";
@@ -151,6 +153,9 @@ function Starfield() {
   );
 }
 
+// Lets a newer typed command stop an app launch that is still in progress.
+let typedOpenToken = 0;
+
 function TopBar({ assistant }) {
   const { aiState, commandStatus } = useAppState();
   const displayMode = useDisplayMode();
@@ -178,6 +183,8 @@ function TopBar({ assistant }) {
     const typedLang = detectLanguage(value);
 
     try {
+      const openToken = ++typedOpenToken;
+      if (await handleOpenApp(value, typedLang, () => openToken === typedOpenToken)) return;
       await assistant.sendMessage({
         message: value,
         language: typedLang,
@@ -887,7 +894,7 @@ export default function App() {
       const myToken = ++turnToken;
       const turnLang = lang ?? 'en';
       let completed = false;
-      const promise = assistant.sendMessage({
+      const askAssistant = () => assistant.sendMessage({
         message: text,
         language: turnLang,
         onChunk: (delta) => {
@@ -904,6 +911,12 @@ export default function App() {
       }).then(() => {
         if (myToken !== turnToken) return;
         if (!completed) voiceSession.notifyResponseError();
+      });
+      // "Open <app>" is handled here; anything else goes to the assistant.
+      handleOpenApp(text, turnLang, () => myToken === turnToken).then((handled) => {
+        if (!handled) return askAssistant();
+        if (myToken === turnToken) voiceSession.notifyResponseComplete();
+        return undefined;
       }).catch(() => {
         if (myToken !== turnToken) return;
         voiceSession.notifyResponseError();
@@ -1043,6 +1056,7 @@ export default function App() {
       <GlassFilters />
       <Starfield />
       <TopBar assistant={assistant} />
+      <AppLaunchPopup />
       <CommandPalette />
       {debugOpen && <CoreStateSelector />}
       <VoiceDebugPanel />

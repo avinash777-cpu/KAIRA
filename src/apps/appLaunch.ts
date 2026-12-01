@@ -1,0 +1,109 @@
+import { useSyncExternalStore } from 'react';
+import { ttsController } from '../voice2/tts';
+import { parseOpenApp } from './parseOpenApp';
+
+const API = (import.meta.env?.VITE_ASSISTANT_API_BASE || 'http://127.0.0.1:8787').replace(/\/$/, '');
+
+export type AppLaunchPhase = 'showing' | 'opening' | 'done' | 'failed';
+
+export interface AppLaunchSnapshot {
+  readonly visible: boolean;
+  readonly name: string;
+  readonly phase: AppLaunchPhase;
+  readonly iconUrl: string | null;
+}
+
+const HIDDEN: AppLaunchSnapshot = Object.freeze({ visible: false, name: '', phase: 'showing', iconUrl: null });
+let snapshot: AppLaunchSnapshot = HIDDEN;
+const listeners = new Set<() => void>();
+let hideTimer: ReturnType<typeof setTimeout> | null = null;
+
+function set(next: AppLaunchSnapshot): void {
+  snapshot = next;
+  for (const listener of listeners) listener();
+}
+
+function hideLater(ms: number): void {
+  if (hideTimer) clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => set(HIDDEN), ms);
+}
+
+export function useAppLaunch(): AppLaunchSnapshot {
+  return useSyncExternalStore(
+    (cb) => { listeners.add(cb); return () => { listeners.delete(cb); }; },
+    () => snapshot,
+    () => snapshot,
+  );
+}
+
+const SAY = {
+  en: { opening: (n: string) => `Opening ${n}.`, missing: (n: string) => `I couldn't find ${n} on this computer.`, failed: (n: string) => `I couldn't open ${n}.` },
+  hi: { opening: (n: string) => `${n} खोल रही हूँ।`, missing: (n: string) => `मुझे इस कंप्यूटर पर ${n} नहीं मिला।`, failed: (n: string) => `मैं ${n} नहीं खोल पाई।` },
+  te: { opening: (n: string) => `${n} ఓపెన్ చేస్తున్నాను.`, missing: (n: string) => `ఈ కంప్యూటర్‌లో ${n} దొరకలేదు.`, failed: (n: string) => `${n} ఓపెన్ చేయలేకపోయాను.` },
+} as const;
+
+type Lang = keyof typeof SAY;
+
+async function speak(text: string, lang: Lang): Promise<void> {
+  ttsController.feed(text, lang);
+  await ttsController.finish();
+}
+
+/**
+ * Handles "open <app>". Returns false when the text is not an open request.
+ * Order: icon pop-up, KAIRA says "Opening <app>", then the app opens.
+ * `isCurrent` turns false when the user interrupts, which stops the launch.
+ */
+export async function handleOpenApp(
+  text: string,
+  lang: Lang,
+  isCurrent: () => boolean,
+): Promise<boolean> {
+  const spoken = parseOpenApp(text);
+  if (!spoken) return false;
+
+  let name: string | null = null;
+  try {
+    const res = await fetch(`${API}/v1/apps/resolve?name=${encodeURIComponent(spoken)}`);
+    if (res.ok) name = ((await res.json()) as { name?: string }).name ?? null;
+  } catch {
+    name = null;
+  }
+  if (!isCurrent()) return true;
+
+  if (!name) {
+    set({ visible: true, name: spoken, phase: 'failed', iconUrl: null });
+    hideLater(2200);
+    await speak(SAY[lang].missing(spoken), lang);
+    return true;
+  }
+
+  set({ visible: true, name, phase: 'showing', iconUrl: `${API}/v1/apps/icon?name=${encodeURIComponent(name)}` });
+  await speak(SAY[lang].opening(name), lang);
+  if (!isCurrent()) {
+    set(HIDDEN);
+    return true;
+  }
+
+  set({ ...snapshot, phase: 'opening' });
+  let opened = false;
+  try {
+    const res = await fetch(`${API}/v1/apps/open`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    opened = res.ok;
+  } catch {
+    opened = false;
+  }
+  if (opened) {
+    set({ ...snapshot, phase: 'done' });
+    hideLater(900);
+  } else {
+    set({ ...snapshot, phase: 'failed' });
+    hideLater(2200);
+    if (isCurrent()) await speak(SAY[lang].failed(name), lang);
+  }
+  return true;
+}

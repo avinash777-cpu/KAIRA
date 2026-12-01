@@ -31,6 +31,7 @@ import {
 import { SttService, SttNotConfiguredError, SttProviderError, SttTimeoutError, SttDeadlineError } from './sttService';
 import type { SttResult } from './sttService';
 import { handleHud } from './hud-backend.mjs';
+import { AppLauncher } from './appLauncher';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -136,6 +137,7 @@ export interface BackendServerOptions {
   tts?: TtsService;
   ttsRateLimiter?: TtsRateLimiter;
   sttRateLimiter?: TtsRateLimiter;
+  apps?: AppLauncher;
   stt?: SttService;
 }
 
@@ -149,6 +151,7 @@ export function createBackendServer(
   const ttsRateLimiter = options.ttsRateLimiter ?? new TtsRateLimiter(120, 60_000);
   const sttRateLimiter = options.sttRateLimiter ?? new TtsRateLimiter(30, 60_000);
   const stt = options.stt ?? new SttService();
+  const apps = options.apps ?? new AppLauncher();
 
   return createServer(async (req, res) => {
     if (handleHud(req, res)) return;
@@ -180,6 +183,61 @@ export function createBackendServer(
         service: 'holographic-response-backend',
         tts: { available: true },
       });
+      return;
+    }
+
+    // Mac apps: look up, icon, and open. Only KAIRA's own page may call these.
+    if (path === '/v1/apps/resolve' || path === '/v1/apps/icon' || path === '/v1/apps/open') {
+      const origin = req.headers.origin;
+      if (origin && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        sendJson(res, 403, { error: { code: 'forbidden_origin' } });
+        return;
+      }
+      if (!apps.supported) {
+        sendJson(res, 501, { error: { code: 'apps_unsupported' } });
+        return;
+      }
+      try {
+        if (path === '/v1/apps/open' && method === 'POST') {
+          const body = await jsonBody(req) as { name?: unknown };
+          const app = typeof body?.name === 'string' ? await apps.find(body.name) : null;
+          if (!app) {
+            sendJson(res, 404, { error: { code: 'app_not_found' } });
+            return;
+          }
+          await apps.open(app);
+          sendJson(res, 200, { ok: true, name: app.name });
+          return;
+        }
+        if (method === 'GET') {
+          const app = await apps.find(url.searchParams.get('name') ?? '');
+          if (!app) {
+            sendJson(res, 404, { error: { code: 'app_not_found' } });
+            return;
+          }
+          if (path === '/v1/apps/resolve') {
+            sendJson(res, 200, { name: app.name });
+            return;
+          }
+          const png = await apps.icon(app);
+          if (!png) {
+            sendJson(res, 404, { error: { code: 'icon_unavailable' } });
+            return;
+          }
+          res.writeHead(200, {
+            'Content-Type': 'image/png',
+            'Content-Length': String(png.length),
+            'Cache-Control': 'max-age=3600',
+            'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+          });
+          res.end(png);
+          return;
+        }
+      } catch {
+        sendJson(res, 502, { error: { code: 'app_launch_failed' } });
+        return;
+      }
+      sendJson(res, 405, { error: { code: 'method_not_allowed' } });
       return;
     }
 
