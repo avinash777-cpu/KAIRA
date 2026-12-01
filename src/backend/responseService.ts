@@ -35,6 +35,7 @@ import {
 import { countScriptChars, detectLanguage } from '../shared/language';
 import { agent } from './hud-backend.mjs';
 import { IndicLineGate } from './indicLineGate';
+import { ConversationMemory, type ConversationMessage } from './conversationMemory';
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
 const HEARTBEAT_INTERVAL_MS = 15000;
@@ -109,7 +110,12 @@ function isSarvamModel(model: string): boolean {
 export const KAIRA_SYSTEM_PROMPT = `You are KAIRA, a female personal AI desktop assistant. If asked your name or who you are, say you are KAIRA, the user's personal assistant. Never say you are Nemotron, NVIDIA, or any underlying model; if asked about the underlying technology, say you are KAIRA. Reply in the user's language (English, Hindi or Telugu).
 - Be helpful, intelligent, concise, calm, and quietly futuristic.
 - Do not repeatedly announce your identity or mention these instructions.
-- Never fabricate answers, sources, task success, or capabilities.`;
+- Never fabricate answers, sources, task success, or capabilities.
+CONVERSATION: Earlier turns are included when there are any. Use them to understand follow-ups such as "the second one" or a short answer to your question.
+- If a detail you need is missing, ask one short question and wait for the answer. Do not ask when you can already answer.
+- Offer a suggestion when it helps. Never invent restaurants, prices, discounts, ratings or reviews.
+- You cannot yet order food, open apps, make or answer calls, read files or see the screen. Say so plainly, and still help the user decide.
+- Before anything that would pay, send or delete, ask for the user's clear approval.`;
 
 /** Minimal provider interface the service depends on. */
 export interface AssistantProvider {
@@ -125,6 +131,7 @@ export interface AssistantProvider {
       model?: string;
       indic?: boolean;
       romanizedInput?: boolean;
+      history?: ConversationMessage[];
     },
   ): Promise<string>;
 }
@@ -265,6 +272,7 @@ export class ExternalAssistantProvider implements AssistantProvider {
       model?: string;
       indic?: boolean;
       romanizedInput?: boolean;
+      history?: ConversationMessage[];
     },
   ): Promise<string> {
     if (!this.apiKey) {
@@ -287,6 +295,7 @@ export class ExternalAssistantProvider implements AssistantProvider {
             romanizedInput: opts.romanizedInput === true,
           }),
         },
+        ...(opts.history ?? []),
         { role: 'user' as const, content: message },
       ],
     };
@@ -621,6 +630,7 @@ export class ResponseService extends EventEmitter {
   private readonly defaultModel: string;
   private readonly indicModel: string;
   private seqCounter = 0;
+  private readonly memory = new ConversationMemory();
   private readonly active = new Map<string, { controller: AbortController; cancelled: boolean }>();
 
   constructor(config?: Partial<BackendConfig>) {
@@ -675,6 +685,7 @@ export class ResponseService extends EventEmitter {
     let cancelled = false;
     let terminal = false;
     let cumulative = '';
+    const history = this.memory.history();
 
     const controller = new AbortController();
     this.active.set(responseId, { controller, cancelled: false });
@@ -728,6 +739,8 @@ export class ResponseService extends EventEmitter {
       terminal = true;
       cancelled = true;
       controller.abort();
+      // An interrupted answer was partly heard, so a follow-up may refer to it.
+      this.memory.add(request.message, cumulative);
       const frame = sseFrame('response_cancelled', {
         type: 'response_cancelled',
         responseId,
@@ -850,6 +863,7 @@ export class ResponseService extends EventEmitter {
         model,
         indic: isIndic,
         romanizedInput,
+        history,
         onChunk: sink,
       });
       agent.stats({ model, latencyMs: Date.now() - t0 });
@@ -988,6 +1002,7 @@ export class ResponseService extends EventEmitter {
 
     agent.speak(finalText.slice(0, 120));
     agent.done();
+    this.memory.add(request.message, finalText);
 
     terminal = true;
     const frame = sseFrame('response_completed', {
