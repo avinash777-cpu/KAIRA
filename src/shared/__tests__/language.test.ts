@@ -59,6 +59,11 @@ describe('detectLanguage', () => {
     expect(detectLanguage('mera kaam batao')).toBe('hi');
   });
 
+  it('detects short romanized Hindi requests', () => {
+    expect(detectLanguage('agentic ai ke barame 5 facts batavo')).toBe('hi');
+    expect(detectLanguage('solar system ke baare mein btao')).toBe('hi');
+  });
+
   it('ignores Hindi/Telugu shared words so they carry no signal', () => {
     expect(detectLanguage('pani ga ki ka ko se lo ni')).toBe('en');
   });

@@ -50,6 +50,8 @@ const HINDI_ROMAN_MARKERS: ReadonlySet<string> = new Set([
   'samay', 'paise', 'paisa', 'khana', 'ghar', 'iska', 'uska', 'inka', 'unka',
   'isko', 'usko', 'jaise', 'jaisa', 'jaisi', 'wala', 'wali', 'wale', 'bhi', 'sirf',
   'kuchh', 'kuch', 'abhi', 'liye', 'saath', 'bina', 'baje', 'bajay',
+  'barame', 'baare', 'baarein', 'batavo', 'btao', 'batado', 'batana', 'bataen',
+  'bataye', 'sunao', 'samjhaiye', 'dijiye', 'dedo',
 ]);
 
 /** Words shared by romanized Hindi and Telugu; they carry no signal. */

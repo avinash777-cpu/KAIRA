@@ -26,7 +26,7 @@ import { parseStreamingLines } from '../reply/textPrep';
 import { voiceSession } from '../session';
 import { VOICE_STATES, type CommandLang } from '../session/types';
 import { splitCompleteSentences, splitSentences } from './sentenceSplit';
-import { finalizeSpeechSentence, sanitizeSpeechText } from './speechText';
+import { finalizeSpeechSentence, sanitizeSpeechText, speechLangFor } from './speechText';
 import { speechRange } from './trimSilence';
 import { ttsClient, TtsRequestError } from './ttsClient';
 
@@ -233,7 +233,7 @@ class TtsController {
         spokenLine: null,
       });
     } else if (replyLang) {
-      // The reply language is decided by the turn, not by the reply's script.
+      // The turn sets the reply language; see resolveSentenceLang.
       this.replyLang = replyLang;
     }
 
@@ -354,13 +354,9 @@ class TtsController {
   }
 
   private resolveSentenceLang(text: string): CommandLang {
-    // Replies use the turn's reply language; script detection is only a
-    // fallback for other modes (audition/preview).
-    if (this.mode === 'reply' && this.replyLang) return this.replyLang;
-    const { te, hi } = countScriptChars(text);
-    if (te > 0 && te >= hi) return 'te';
-    if (hi > 0) return 'hi';
-    return 'en';
+    // The turn's reply language applies unless the sentence is written in a
+    // script that its voice cannot read.
+    return speechLangFor(text, this.mode === 'reply' ? this.replyLang : null);
   }
 
   private ensurePump(): void {

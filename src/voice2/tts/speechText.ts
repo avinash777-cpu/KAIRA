@@ -1,4 +1,21 @@
+import { countScriptChars } from '../../shared/language';
+
 export type SpeechLang = 'en' | 'hi' | 'te';
+
+/**
+ * Picks the voice language for one sentence. A voice cannot read another
+ * language's script, so Hindi/Telugu script decides the voice even when the
+ * turn was classed differently. An English turn keeps the English voice for a
+ * mostly Latin sentence that only quotes a few native words.
+ */
+export function speechLangFor(sentence: string, replyLang: SpeechLang | null): SpeechLang {
+  const { te, hi } = countScriptChars(sentence);
+  if (te === 0 && hi === 0) return replyLang ?? 'en';
+  const script: SpeechLang = te >= hi ? 'te' : 'hi';
+  if (replyLang !== 'en') return script;
+  const latin = (sentence.match(/[A-Za-z]/g) ?? []).length;
+  return te + hi >= latin ? script : 'en';
+}
 
 const CONNECTORS: Readonly<Record<SpeechLang, ReadonlySet<string>>> = {
   en: new Set(['but', 'because', 'while', 'although', 'though', 'so', 'if', 'when', 'which', 'who']),
