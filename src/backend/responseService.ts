@@ -34,6 +34,7 @@ import {
 } from './types';
 import { countScriptChars, detectLanguage } from '../shared/language';
 import { agent } from './hud-backend.mjs';
+import { IndicLineGate } from './indicLineGate';
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
 const HEARTBEAT_INTERVAL_MS = 15000;
@@ -836,7 +837,7 @@ export class ResponseService extends EventEmitter {
 
     const callModel = async (
       model: string,
-      stream: boolean,
+      sink: (delta: string) => void,
     ): Promise<string> => {
       agent.plan('asking ' + model);
       const t0 = Date.now();
@@ -846,14 +847,14 @@ export class ResponseService extends EventEmitter {
         model,
         indic: isIndic,
         romanizedInput,
-        onChunk: stream ? onChunk : () => {},
+        onChunk: sink,
       });
       agent.stats({ model, latencyMs: Date.now() - t0 });
       return text;
     };
 
-    // Indic replies are buffered and script-checked before anything is shown, so
-    // a mismatched reply can be retried instead of leaking to the HUD and TTS.
+    // Indic replies are script-checked line by line before they are shown, so a
+    // mismatched reply can be retried instead of leaking to the HUD and TTS.
     const scriptName = detectedLang === 'te' ? 'Telugu' : 'Hindi';
     let modelIndex = 0;
     let scriptRetried = false;
@@ -864,10 +865,23 @@ export class ResponseService extends EventEmitter {
       const model = modelsToTry[modelIndex];
       try {
         if (isIndic) {
-          const text = await callModel(model, false);
-          if (isValidReplyForLanguage(text, detectedLang)) {
+          // With no retry or fallback left, the reply is streamed unchecked.
+          if (scriptRetried && !modelsToTry[modelIndex + 1]) {
+            await callModel(model, onChunk);
+            providerError = null;
+            break;
+          }
+          const gate = new IndicLineGate(
+            (piece) => isValidReplyForLanguage(piece, detectedLang),
+            onChunk,
+          );
+          await callModel(model, (delta) => gate.push(delta));
+          gate.flush();
+          if (gate.accepted > 0) {
             agent.verify('native ' + scriptName + ' script check');
-            finalText = text;
+            if (gate.dropped > 0) {
+              emitDebug(model, `dropped ${gate.dropped} non-${scriptName} line(s)`, false);
+            }
             providerError = null;
             break;
           }
@@ -887,12 +901,11 @@ export class ResponseService extends EventEmitter {
             modelIndex += 1;
             continue;
           }
-          finalText = text;
           providerError = null;
           break;
         }
 
-        finalText = await callModel(model, true);
+        finalText = await callModel(model, onChunk);
         providerError = null;
         if (finalText.trim() || visibleChunk) break;
         if (!emptyRetried) {

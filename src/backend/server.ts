@@ -134,6 +134,7 @@ function splitMultipart(buffer: Buffer, delimiter: Buffer): Buffer[] {
 export interface BackendServerOptions {
   tts?: TtsService;
   ttsRateLimiter?: TtsRateLimiter;
+  sttRateLimiter?: TtsRateLimiter;
   stt?: SttService;
 }
 
@@ -142,7 +143,10 @@ export function createBackendServer(
   options: BackendServerOptions = {},
 ): HttpServer {
   const tts = options.tts ?? new TtsService();
-  const ttsRateLimiter = options.ttsRateLimiter ?? new TtsRateLimiter(30, 60_000);
+  // One request per spoken sentence, so speech needs far more headroom than
+  // recognition and must not share its budget.
+  const ttsRateLimiter = options.ttsRateLimiter ?? new TtsRateLimiter(120, 60_000);
+  const sttRateLimiter = options.sttRateLimiter ?? new TtsRateLimiter(30, 60_000);
   const stt = options.stt ?? new SttService();
 
   return createServer(async (req, res) => {
@@ -247,7 +251,7 @@ export function createBackendServer(
       console.log(`[backend] ${method} ${path} start bytes=${sttBytes} origin=${req.headers.origin ?? 'none'} content-type=${req.headers['content-type'] ?? 'none'}`);
 
       const clientKey = req.socket.remoteAddress ?? 'unknown';
-      const rate = ttsRateLimiter.check(clientKey);
+      const rate = sttRateLimiter.check(clientKey);
       if (!rate.allowed) {
         res.setHeader('Retry-After', String(rate.retryAfterSeconds));
         sendJson(res, 429, { error: { code: 'rate_limited' } });

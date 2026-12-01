@@ -17,6 +17,7 @@ import { utteranceCapture } from '../capture/UtteranceCapture';
 import { speechGate } from '../audio/SpeechGate';
 import type { CaptureResult } from '../capture/UtteranceCapture';
 import { sttClient } from '../stt/sttClient';
+import { isHallucinatedText } from '../stt/textGuard';
 import { setCoreVisualFlowState } from './CoreVisual';
 
 type CaptureOrigin = 'wake' | 'follow_up' | 'barge_in';
@@ -387,6 +388,13 @@ export class VoiceController {
       if (this.isHardStopPhrase(spoken)) {
         console.log('[KAIRA voice] Hard stop detected:', spoken);
         this.handleStopCommand('hard');
+        return;
+      }
+
+      // Checked after the stop commands, which must always win.
+      if (isHallucinatedText(spoken)) {
+        console.log('[KAIRA voice] Ignoring likely silence transcript');
+        this.handleEmptyTranscript();
         return;
       }
 

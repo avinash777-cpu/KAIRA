@@ -1,5 +1,8 @@
 import { HALLUCINATION_PHRASES } from '../config';
 
+/** Credit lines Whisper invents are followed by arbitrary names. */
+const PREFIX_PHRASES = new Set(['subtitles by', 'transcribed by']);
+
 function normalize(value: string): string {
   return value
     .normalize('NFKC')
@@ -18,7 +21,8 @@ export function isHallucinatedText(text: string): boolean {
     const phrase = normalize(candidate);
     if (!phrase) continue;
     if (normalized === phrase) return true;
-    if (phrase.includes(' ') && normalized.startsWith(`${phrase} `)) return true;
+    // Other phrases must match exactly, so "thank you, now open maps" survives.
+    if (PREFIX_PHRASES.has(phrase) && normalized.startsWith(`${phrase} `)) return true;
   }
 
   return false;

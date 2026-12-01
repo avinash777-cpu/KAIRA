@@ -16,6 +16,7 @@ import {
   TTS_ENABLED_STORAGE_KEY,
   TTS_MAX_SENTENCE_CHARS,
   TTS_MIN_SENTENCE_WORDS,
+  TTS_PREFETCH_AHEAD,
   VOICE_NAMES,
 } from '../config';
 import { mic } from '../audio/mic';
@@ -24,9 +25,8 @@ import { voiceSession } from '../session';
 import { VOICE_STATES, type CommandLang } from '../session/types';
 import { splitCompleteSentences, splitSentences } from './sentenceSplit';
 import { finalizeSpeechSentence, sanitizeSpeechText } from './speechText';
+import { speechRange } from './trimSilence';
 import { ttsClient, TtsRequestError } from './ttsClient';
-
-const TTS_SENTENCE_GAP_MS = 60;
 
 export type TtsState = 'idle' | 'loading' | 'speaking';
 
@@ -63,7 +63,6 @@ interface QueueItem {
 }
 
 interface Prefetch {
-  item: QueueItem;
   generation: number;
   abort: AbortController;
   promise: Promise<ArrayBuffer>;
@@ -104,12 +103,6 @@ function normalizeLang(value: unknown): CommandLang {
   return value === 'hi' || value === 'te' ? value : 'en';
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
 class TtsController {
   private snapshot: TtsSnapshot;
   private readonly listeners = new Set<() => void>();
@@ -126,8 +119,10 @@ class TtsController {
   private suppressUntilFinish = false;
   private finishWaiters: Array<() => void> = [];
   private activeAbort: AbortController | null = null;
-  private prefetch: Prefetch | null = null;
+  private readonly prefetches = new Map<QueueItem, Prefetch>();
   private activePrefetch: Prefetch | null = null;
+  /** True once the sentence now being handled has been requested. */
+  private currentRequested = false;
   private activeSource: AudioBufferSourceNode | null = null;
   private finishActivePlayback: (() => void) | null = null;
   private ownedContext: AudioContext | null = null;
@@ -246,7 +241,7 @@ class TtsController {
     }
     this.flushCompleteFeedSentences();
     this.ensurePump();
-    if (this.pumpRunning && this.activeSource) this.ensurePrefetch(this.generation);
+    if (this.pumpRunning && this.currentRequested) this.fillPrefetch(this.generation);
   };
 
   finish = (): Promise<void> => {
@@ -369,34 +364,35 @@ class TtsController {
   }
 
   private takePrefetch(item: QueueItem): Prefetch | null {
-    const prefetch = this.prefetch;
-    if (!prefetch || prefetch.item !== item) return null;
-    this.prefetch = null;
+    const prefetch = this.prefetches.get(item);
+    if (!prefetch) return null;
+    this.prefetches.delete(item);
     this.activePrefetch = prefetch;
     return prefetch;
   }
 
-  private ensurePrefetch(generation: number): void {
-    if (generation !== this.generation || this.prefetch || this.queue.length === 0) return;
-    const item = this.queue[0];
-    const abort = new AbortController();
-    const promise = ttsClient.synthesize({
-      text: item.text,
-      lang: item.lang,
-      voice: item.voice,
-      rate: item.rate,
-      pitch: item.pitch,
-      signal: abort.signal,
-    });
-    void promise.catch(() => {});
-    this.prefetch = { item, generation, abort, promise };
+  /** Synthesizes the next few queued sentences while the current one plays. */
+  private fillPrefetch(generation: number): void {
+    if (generation !== this.generation) return;
+    for (const item of this.queue.slice(0, TTS_PREFETCH_AHEAD)) {
+      if (this.prefetches.has(item)) continue;
+      const abort = new AbortController();
+      const promise = ttsClient.synthesize({
+        text: item.text,
+        lang: item.lang,
+        voice: item.voice,
+        rate: item.rate,
+        pitch: item.pitch,
+        signal: abort.signal,
+      });
+      void promise.catch(() => {});
+      this.prefetches.set(item, { generation, abort, promise });
+    }
   }
 
   private abortPrefetch(): void {
-    if (this.prefetch) {
-      this.prefetch.abort.abort();
-      this.prefetch = null;
-    }
+    for (const prefetch of this.prefetches.values()) prefetch.abort.abort();
+    this.prefetches.clear();
     if (this.activePrefetch) {
       this.activePrefetch.abort.abort();
       this.activePrefetch = null;
@@ -429,11 +425,6 @@ class TtsController {
         console.warn(`[KAIRA tts] Skipping sentence after Edge failure: ${reason}`);
         this.setSnapshot({ error: `Edge TTS failed: ${reason}` });
       }
-      if (generation !== this.generation) break;
-      if (this.queue.length > 0) {
-        await delay(TTS_SENTENCE_GAP_MS);
-        if (generation !== this.generation) break;
-      }
     }
 
     this.pumpRunning = false;
@@ -459,12 +450,10 @@ class TtsController {
     const abort = prefetched ? prefetched.abort : new AbortController();
     if (!prefetched) this.activeAbort = abort;
     try {
-      let audio: ArrayBuffer;
-      if (prefetched) {
-        if (prefetched.generation !== generation) throw new Error('tts_stale_prefetch');
-        audio = await prefetched.promise;
-      } else {
-        audio = await ttsClient.synthesize({
+      if (prefetched && prefetched.generation !== generation) throw new Error('tts_stale_prefetch');
+      const request = prefetched
+        ? prefetched.promise
+        : ttsClient.synthesize({
           text: item.text,
           lang: item.lang,
           voice: item.voice,
@@ -472,7 +461,10 @@ class TtsController {
           pitch: item.pitch,
           signal: abort.signal,
         });
-      }
+      // Requested after the current sentence so it keeps first place.
+      this.currentRequested = true;
+      this.fillPrefetch(generation);
+      const audio = await request;
       if (generation !== this.generation) return;
       const scriptCounts = countScriptChars(item.text);
       const script: 'native' | 'latin' = scriptCounts.te + scriptCounts.hi > 0 ? 'native' : 'latin';
@@ -484,9 +476,10 @@ class TtsController {
       });
       const decoded = await ctx.decodeAudioData(audio);
       if (generation !== this.generation) return;
-      this.ensurePrefetch(generation);
+      this.fillPrefetch(generation);
       await this.playBuffer(ctx, decoded, generation, bridge, item.lineIndex);
     } finally {
+      this.currentRequested = false;
       if (!prefetched && this.activeAbort === abort) this.activeAbort = null;
       if (prefetched && this.activePrefetch === prefetched) this.activePrefetch = null;
     }
@@ -515,6 +508,10 @@ class TtsController {
         return;
       }
 
+      const range = typeof buffer.getChannelData === 'function'
+        ? speechRange(buffer.getChannelData(0), buffer.sampleRate)
+        : { offset: 0, duration: buffer.duration };
+
       let settled = false;
       let watchdog: ReturnType<typeof setTimeout> | null = null;
       const settle = () => {
@@ -537,7 +534,7 @@ class TtsController {
       this.finishActivePlayback = settle;
       source.onended = settle;
 
-      const durationMs = Number.isFinite(buffer.duration) ? buffer.duration * 1000 + 5000 : 30000;
+      const durationMs = Number.isFinite(range.duration) ? range.duration * 1000 + 5000 : 30000;
       watchdog = setTimeout(() => {
         try {
           source.stop();
@@ -547,7 +544,8 @@ class TtsController {
       }, Math.max(1000, durationMs));
 
       try {
-        source.start();
+        if (Number.isFinite(range.duration)) source.start(0, range.offset, range.duration);
+        else source.start();
       } catch {
         settle();
         reject(new Error('tts_playback_failed'));
@@ -707,9 +705,6 @@ class TtsController {
         if (generation !== this.generation) return false;
         await this.synthesizeAndPlay(items[index], generation, false);
         if (generation !== this.generation) return false;
-        if (index < items.length - 1) {
-          await delay(TTS_SENTENCE_GAP_MS);
-        }
       }
       if (generation === this.generation) {
         this.mode = null;

@@ -113,7 +113,7 @@ export const STATE_COLORS: Readonly<Record<string, string>> = {
 export const CAPTURE_ACTIVATION_READY_MS = 250;
 export const CAPTURE_PENDING_BUFFER_MS = 250;
 export const LISTEN_TIMEOUT_MS = 6000;
-export const CAPTURE_SILENCE_END_MS = 1200;
+export const CAPTURE_SILENCE_END_MS = 800;
 export const CAPTURE_MAX_MS = 15000;
 export const MIN_VOICED_MS = 300;
 export const SPEECH_MARGIN = 0.12;
@@ -167,5 +167,6 @@ export const REPLY_WATCHDOG_MS = 60000;
 export const TTS_REQUEST_TIMEOUT_MS = 20000;
 export const TTS_MIN_SENTENCE_WORDS = 3;
 export const TTS_MAX_SENTENCE_CHARS = 240;
-export const TTS_SENTENCE_GAP_MS = 60;
+/** Sentences synthesized in advance of the one being played. */
+export const TTS_PREFETCH_AHEAD = 2;
 export const TTS_ENABLED_STORAGE_KEY = 'kairaTtsEnabled';

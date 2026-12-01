@@ -28,6 +28,10 @@ const ALLOWED_WHISPER_LANGUAGES = new Set(['en', 'hi', 'te']);
 const ENGLISH_MIN_WORDS = 3;
 const ENGLISH_MIN_HIT_RATIO = 0.6;
 const ENGLISH_MAX_SCORE_GAP = 0.15;
+// One or two word commands ("stop", "open Chrome") skip the extra passes only
+// when the auto pass is confident and at least half the words are common English.
+const SHORT_ENGLISH_MIN_HIT_RATIO = 0.5;
+const SHORT_ENGLISH_MIN_LOGPROB = -0.6;
 // When the auto pass detects Hindi/Telugu, trust that detection: the forced
 // pass for that language wins unless another script-matching candidate beats it
 // by this margin. Whisper mixes up short Hindi/Telugu clips, and the auto
@@ -298,13 +302,14 @@ export class SttService {
 
     const rawIsEnglish = (firstRawLanguage ?? '').toLowerCase().startsWith('en');
     const firstStats = englishWordStats(firstText);
-    if (
-      firstText
-      && rawIsEnglish
-      && firstScript === 'en'
-      && firstStats.totalWords >= ENGLISH_MIN_WORDS
-      && firstStats.ratio >= ENGLISH_MIN_HIT_RATIO
-    ) {
+    const isLongEnglish = firstStats.totalWords >= ENGLISH_MIN_WORDS
+      && firstStats.ratio >= ENGLISH_MIN_HIT_RATIO;
+    const isShortEnglish = firstStats.totalWords > 0
+      && firstStats.totalWords < ENGLISH_MIN_WORDS
+      && firstStats.ratio >= SHORT_ENGLISH_MIN_HIT_RATIO
+      && first.avgLogprob !== null
+      && first.avgLogprob >= SHORT_ENGLISH_MIN_LOGPROB;
+    if (firstText && rawIsEnglish && firstScript === 'en' && (isLongEnglish || isShortEnglish)) {
       // Clearly English: return immediately without running the other passes.
       clearDeadline();
       const ms = Date.now() - startMs;
