@@ -2,9 +2,11 @@
 
 const FILLER = /^(?:hey\s+)?(?:kaira|kyra|kira|kara)[\s,]+/i;
 const EN_PREFIX = /^(?:please\s+)?(?:can you\s+|could you\s+)?(?:open|launch|start|run)\s+(?:up\s+)?(?:the\s+)?(.+?)(?:\s+(?:app|application|please))*$/i;
-const HI_SUFFIX = /^(.+?)\s+(?:ko\s+)?(?:खोलो|खोलिए|खोलना|खोल दो|खोल दीजिए|ओपन करो|ओपन कीजिए|ओपन कर दो|kholo|kholiye|open karo|open kijiye|open kar do)$/iu;
-const HI_PREFIX = /^(?:open|ओपन)\s+(.+?)\s+(?:karo|kijiye|करो|कीजिए)$/iu;
-const TE_SUFFIX = /^(.+?)\s+(?:ఓపెన్ చేయి|ఓపెన్ చెయ్యి|ఓపెన్ చేయండి|తెరవండి|తెరువు|open cheyyi|open cheyandi|open chey)$/iu;
+// Speech recognition spells Hindi/Telugu in Latin letters in many ways
+// (cheyyi, cheay, chey, karo, kar do), so verbs are matched by their stem.
+const HI_SUFFIX = /^(.+?)\s+(?:ko\s+)?(?:खोल[\p{L}\p{M}]*(?:\s+(?:दो|दीजिए))?|ओपन\s+(?:कर|की)[\p{L}\p{M}]*(?:\s+(?:दो|दीजिए))?|khol[\p{L}\p{M}]*|(?:open|opan)\s+(?:kar|kr|kij)[\p{L}\p{M}]*(?:\s+do)?)$/iu;
+const HI_PREFIX = /^(?:open|ओपन)\s+(.+?)\s+(?:kar|kr|kij|कर|की)[\p{L}\p{M}]*(?:\s+(?:do|दो|दीजिए))?$/iu;
+const TE_SUFFIX = /^(.+?)\s+(?:ఓపెన్\s*(?:చే|చె)[\p{L}\p{M}]*|తెర[\p{L}\p{M}]*|(?:open|opan)\s+ch[\p{L}\p{M}]*)$/iu;
 const BAD_NAME = /^(?:it|this|that|the|a|an|my|up|door|file|folder|window|tab|link|website)$/i;
 
 export function parseOpenApp(text: string): string | null {

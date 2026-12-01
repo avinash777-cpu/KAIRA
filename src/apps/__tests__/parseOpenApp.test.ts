@@ -13,6 +13,12 @@ describe('parseOpenApp', () => {
     ['open spotify karo', 'spotify'],
     ['spotify open cheyyi', 'spotify'],
     ['స్పాటిఫై ఓపెన్ చేయి', 'స్పాటిఫై'],
+    ['Spotify open cheay.', 'Spotify'],
+    ['spotify open chey', 'spotify'],
+    ['spotify open cheyandi', 'spotify'],
+    ['స్పాటిఫై ఓపెన్ చెయ్యి', 'స్పాటిఫై'],
+    ['chrome kholiye', 'chrome'],
+    ['chrome open kar do', 'chrome'],
   ])('reads %s', (text, name) => {
     expect(parseOpenApp(text)).toBe(name);
   });
@@ -21,6 +27,8 @@ describe('parseOpenApp', () => {
     'what is spotify',
     'open the door',
     'open it',
+    'how do i open cheese packets',
+    'spotify kholne ka tarika batao',
     'tell me how to open a file in python and edit it later',
     '',
   ])('ignores %s', (text) => {
