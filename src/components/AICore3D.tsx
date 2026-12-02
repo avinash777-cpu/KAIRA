@@ -86,7 +86,6 @@ const NSTAR_A_IDLE = 0.55;
 const NUCLEUS_RING_R = 0.9;      // nucleus pulse ring radius (world units)
 const NUCLEUS_RING_A = 0.30;
 const NUCLEUS_RING_PERIOD = 3.2; // idle pulse period (s)
-const NUCLEUS_RING_PERIOD_PROC = 1.4;
 const NUCLEUS_CORE_R = 2.0;      // core radial falloff ends here (scene units)
 const NUCLEUS_CORE_PEAK = 1.2;   // max core alpha
 // Activation / listening growth: the nucleus is a calm, concentrated light
@@ -257,7 +256,6 @@ const SHIELD_FROZEN_T = 2.4; // reduced motion: frozen wave phase
 const SHIELD_STATES = {
   idle: { base: 0.24, wave: 0.9, period: 4.6, flicker: 0.0 },
   listening: { base: 0.24, wave: 1.0, period: 2.4, flicker: 0.02 },
-  processing: { base: 0.24, wave: 1.0, period: 1.6, flicker: 0.07 },
 } as const;
 // Every concentric ring group radius >= 3.2 (main grid, mid/outer extras,
 // depth tunnels), ascending, neighbours closer than 0.15 merged. The hex
@@ -1051,7 +1049,7 @@ function NucleusRingPulse({ c, reduced, dispRef }: {
       mat.opacity = NUCLEUS_RING_A * detail;
       return;
     }
-    const period = c.state === 'processing' ? NUCLEUS_RING_PERIOD_PROC : NUCLEUS_RING_PERIOD;
+    const period = NUCLEUS_RING_PERIOD;
     const p = (clock.elapsedTime % period) / period;
     const e = 1 - Math.pow(1 - p, 3);
     const r = NUCLEUS_RING_R + (1.6 - NUCLEUS_RING_R) * e;
@@ -1496,7 +1494,7 @@ function HexShield({ c, reduced = false, dispRef }: {
   }), []);
   useFrame(({ clock }) => {
     const target = c.state === 'listening' ? SHIELD_STATES.listening
-      : c.state === 'processing' ? SHIELD_STATES.processing : SHIELD_STATES.idle;
+      : SHIELD_STATES.idle;
     const u = mat.uniforms;
     const k = 0.06;
     u.uBase.value += (target.base - u.uBase.value) * k;
@@ -2168,7 +2166,7 @@ function MiddleRings({ c, reduced = false, dispRef }: { c: CoreStateController; 
     () => builds[5].geo.getAttribute('color') as THREE.BufferAttribute, [builds]);
   useFrame(({ clock }, dt) => {
     const st = c.state === 'listening' ? SHIELD_STATES.listening
-      : c.state === 'processing' ? SHIELD_STATES.processing : SHIELD_STATES.idle;
+      : SHIELD_STATES.idle;
     const t = reduced ? SHIELD_FROZEN_T : clock.elapsedTime;
     // same wave as the shield: waveRadius = fract(t / period) * 1.12 * SHIELD_R
     const waveR = ((t / st.period) % 1) * 1.12 * SHIELD_R;
@@ -2464,7 +2462,7 @@ function Outer2Rings({ c, reduced = false, dispRef }: { c: CoreStateController; 
   const lastFlash = useRef(-1);
   useFrame(({ clock }, dt) => {
     const st = c.state === 'listening' ? SHIELD_STATES.listening
-      : c.state === 'processing' ? SHIELD_STATES.processing : SHIELD_STATES.idle;
+      : SHIELD_STATES.idle;
     const t = reduced ? SHIELD_FROZEN_T : clock.elapsedTime;
     const waveR = ((t / st.period) % 1) * 1.12 * SHIELD_R;
     const mul = c.cfg().ringSpeedMultiplier;

@@ -78,7 +78,7 @@ describe('AI_STATE_CONFIGS', () => {
 
   it('data trails run only in information-flow states', () => {
     const withTrails = new Set(ALL_STATES.filter((s) => AI_STATE_CONFIGS[s].enableDataTrails));
-    expect(withTrails.has('processing')).toBe(true);
+    expect(withTrails.has('processing')).toBe(false);
     expect(withTrails.has('webResearch')).toBe(true);
     expect(withTrails.has('fileSearch')).toBe(true);
     expect(withTrails.has('idle')).toBe(false);

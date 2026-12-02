@@ -15,11 +15,7 @@ export const EFFECT_GRAY = '#E4E4E4';
 const EFFECT_Z = 0.18;
 const EFFECT_RENDER_ORDER = 24;
 
-// Placeholder: the next PROCESSING animation is added here.
-export function processingEffect(): void {}
-
-// Slower blend than the old 8: processing and responding now crossfade
-// smoothly into each other instead of snapping between overlays.
+// Slower blend than the old 8: states crossfade smoothly instead of snapping.
 const EFFECT_RATE = 6;
 
 const RESPOND_PERIOD = 3.2;
@@ -144,8 +140,6 @@ export function StateEffects({ c, reduced = false }: StateEffectsProps) {
 
     const w = weights.current;
     const audio = c.activeAudio;
-
-    if (weights.current.processing > 0.01) processingEffect();
 
     if (respondingRef.current) {
       const visible = w.responding > 0.01;
