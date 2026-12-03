@@ -9,7 +9,7 @@ import './appLaunch.css';
 const W = 560;
 const H = 340;
 const CX = 280;
-const CY = 128;
+const CY = 140;
 
 function outline(inset: number): string {
   const l = inset;
@@ -33,7 +33,6 @@ const MIDDLE = outline(5);
 const INNER = outline(10);
 
 const TAB = 'M 36 0 H 272 L 292 28 H 36 Z';
-const MICROTAB = 'M 392 0 H 512 L 502 20 H 382 Z';
 
 function polar(radius: number, deg: number): string {
   const a = (deg * Math.PI) / 180;
@@ -66,17 +65,17 @@ const BARS = (() => {
 })();
 const CELLS = Array.from({ length: 12 }, (_, i) => 300 + i * 18);
 const EQ = Array.from({ length: 9 }, (_, i) => 430 + i * 10);
-const STEPS = [
-  { x: 190, label: 'RESOLVE' },
-  { x: 280, label: 'ANNOUNCE' },
-  { x: 370, label: 'LAUNCH' },
-];
-const HEX = (cx: number, cy: number, r: number) =>
-  Array.from({ length: 6 }, (_, i) => polar2(cx, cy, r, 60 * i - 30)).join(' ');
-function polar2(cx: number, cy: number, r: number, deg: number): string {
-  const a = (deg * Math.PI) / 180;
-  return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
-}
+const DEG_TICKS = Array.from({ length: 48 }, (_, i) => {
+  const major = i % 4 === 0;
+  return `M ${polar(major ? 90 : 94, i * 7.5)} L ${polar(100, i * 7.5)}`;
+}).join(' ');
+const DEG_LABELS = [0, 180].map((deg) => ({ deg, pos: polar(110, deg).split(' ') }));
+const HEX_DUMP = ['0x3F2A 9C41', '0xA70E 11D8', '0x5B93 E02F', '0x1C6D 7A84'];
+const WAVE = Array.from({ length: 28 }, (_, i) => {
+  const x = 424 + i * 3.6;
+  const y = 262 + Math.sin(i * 0.85) * 9 * Math.sin(i * 0.23 + 1);
+  return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+}).join(' ');
 
 const STATE_TEXT: Record<AppLaunchPhase, string> = {
   showing: 'ANNOUNCING',
@@ -87,6 +86,33 @@ const STATE_TEXT: Record<AppLaunchPhase, string> = {
 
 function shorten(name: string, max: number): string {
   return name.length > max ? `${name.slice(0, max - 1)}…` : name;
+}
+
+/** Pseudo-3D gimbal: CSS-transformed rings that tumble on different axes. */
+function Gyro() {
+  const ring = (r: number, dash: string, sat: number) => (
+    <svg viewBox="0 0 220 220" width="220" height="220">
+      <circle cx="110" cy="110" r={r} fill="none" stroke="#fff" strokeWidth="1.6" strokeDasharray={dash} />
+      <circle cx="110" cy={110 - r} r="3.5" fill="#fff" />
+      <circle cx={110 + r * Math.cos(sat)} cy={110 + r * Math.sin(sat)} r="2.2" fill="#fff" />
+    </svg>
+  );
+  return (
+    <div className="al-gyro" aria-hidden="true">
+      <div className="al-g al-g--floor">
+        <svg viewBox="0 0 220 220" width="220" height="220">
+          {[96, 74, 52].map((r, i) => (
+            <circle key={r} cx="110" cy="110" r={r} fill="none" stroke="#fff" strokeOpacity={0.55 - i * 0.12} strokeDasharray={i === 1 ? '1 5' : '14 6'} />
+          ))}
+          <path d="M 110 10 V 210 M 10 110 H 210" stroke="#fff" strokeOpacity="0.25" />
+        </svg>
+      </div>
+      <div className="al-g al-g--a">{ring(92, '60 8 4 8', 2.2)}</div>
+      <div className="al-g al-g--b">{ring(80, '2 6', 0.7)}</div>
+      <div className="al-g al-g--c">{ring(66, '30 10', 4)}</div>
+      <div className="al-g al-g--core" />
+    </div>
+  );
 }
 
 function Panel({ name, phase }: { name: string; phase: AppLaunchPhase }) {
@@ -146,7 +172,14 @@ function Panel({ name, phase }: { name: string; phase: AppLaunchPhase }) {
 
       {/* Icon stage */}
       <g className="al-stage">
-        <circle cx={CX} cy={CY} r="78" className="al-ring al-ring--dash al-spin-slow" />
+        <g className="al-spin-slow">
+          <path d={DEG_TICKS} className="al-ring al-ring--tick2" />
+        </g>
+        {DEG_LABELS.map((l) => (
+          <text key={l.deg} className="al-degree" x={l.pos[0]} y={l.pos[1]} textAnchor="middle" dominantBaseline="middle">
+            {String(l.deg).padStart(3, '0')}
+          </text>
+        ))}
         {SEGMENT_ARCS.map((d) => (
           <path key={d} d={d} className="al-ring al-ring--seg al-spin-rev" />
         ))}
@@ -157,8 +190,6 @@ function Panel({ name, phase }: { name: string; phase: AppLaunchPhase }) {
         {BRACKETS.map((d) => (
           <path key={d} d={d} className="al-bracket" />
         ))}
-        <line className="al-line" x1={CX - 104} x2={CX - 92} y1={CY} y2={CY} />
-        <line className="al-line" x1={CX + 92} x2={CX + 104} y1={CY} y2={CY} />
       </g>
 
       {/* Left readout */}
@@ -182,15 +213,16 @@ function Panel({ name, phase }: { name: string; phase: AppLaunchPhase }) {
         ))}
       </g>
 
-      {/* Launch sequence */}
-      <path className="al-line" d={`M ${STEPS[0].x + 14} 276 H ${STEPS[1].x - 14} M ${STEPS[1].x + 14} 276 H ${STEPS[2].x - 14}`} strokeDasharray="2 4" />
-      {STEPS.map((step, i) => (
-        <g key={step.label} className={`al-step al-step--${i + 1}`}>
-          <polygon points={HEX(step.x, 276, 12)} />
-          <text className="al-stepnum" x={step.x} y="279.5" textAnchor="middle">{`0${i + 1}`}</text>
-          <text className="al-label" x={step.x} y="302" textAnchor="middle">{step.label}</text>
-        </g>
-      ))}
+      {/* Telemetry fillers */}
+      <g className="al-dump">
+        {HEX_DUMP.map((line, i) => (
+          <text key={line} className="al-small" x="40" y={216 + i * 14} style={{ animationDelay: `${i * 260}ms` }}>{line}</text>
+        ))}
+      </g>
+      <path className="al-line" d="M 40 202 H 150" />
+      <path className="al-line" d="M 410 238 H 520" />
+      <text className="al-label" x="410" y="252">SIGNAL</text>
+      <path className="al-wave" d={WAVE} />
 
       {/* Bottom rail */}
       {BARS.map((bar) => (
@@ -208,11 +240,9 @@ function Panel({ name, phase }: { name: string; phase: AppLaunchPhase }) {
       <path className="al-border al-border--inner" d={INNER} pathLength={1} />
       <path className="al-border al-border--outer" d={OUTER} pathLength={1} />
       <path d={TAB} fill="#fff" />
-      <path d={MICROTAB} fill="#fff" />
       <text className="al-tab" x="52" y="19">{phase === 'failed' ? 'APP LAUNCH · FAILED' : 'APP LAUNCH'}</text>
-      <text className="al-microtab" x="397" y="14">LAUNCH SEQ</text>
 
-      <text className="al-title" x={CX} y="226" textAnchor="middle">
+      <text className="al-title" x={CX} y="262" textAnchor="middle">
         {phase === 'failed' ? 'COULD NOT OPEN' : 'OPENING'}
       </text>
     </svg>
@@ -230,6 +260,7 @@ export default function AppLaunchPopup() {
     <div className="app-launch" data-testid="app-launch" data-phase={launch.phase} role="status" aria-live="polite">
       <div className="app-launch__card">
         <Panel name={launch.name} phase={launch.phase} />
+        <Gyro />
         <div className="app-launch__icon">
           {launch.iconUrl && !iconFailed ? (
             <img src={launch.iconUrl} alt="" onError={() => setIconFailed(true)} />
