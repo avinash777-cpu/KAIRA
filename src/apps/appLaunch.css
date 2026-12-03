@@ -15,94 +15,61 @@
 }
 .al-svg { position: absolute; inset: 0; display: block; overflow: visible; }
 
-/* Icon and name sit on the reticle centre (280, 128) and under it. */
+/* Icon centred at (280, 135); name and source sit under it. */
 .app-launch__icon {
   position: absolute;
-  left: 238px;
-  top: 98px;
-  width: 84px;
-  height: 84px;
+  left: 232px;
+  top: 87px;
+  width: 96px;
+  height: 96px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fff;
-  font: 700 42px 'Orbitron', sans-serif;
+  font: 700 46px 'Orbitron', sans-serif;
 }
 .app-launch__icon img { width: 100%; height: 100%; object-fit: contain; }
 .app-launch__name {
   position: absolute;
-  left: 140px;
-  width: 280px;
-  top: 268px;
+  left: 150px;
+  width: 260px;
+  top: 202px;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: #fff;
-  font: 700 17px 'Orbitron', sans-serif;
+  font: 700 18px 'Orbitron', sans-serif;
   letter-spacing: 0.24em;
 }
+.app-launch__source {
+  position: absolute;
+  left: 150px;
+  width: 260px;
+  top: 230px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.6);
+  font: 11px 'Share Tech Mono', ui-monospace, Menlo, monospace;
+  letter-spacing: 0.22em;
+}
 
-/* Text */
 .al-svg text { font-family: 'Share Tech Mono', ui-monospace, Menlo, monospace; }
-.al-label { fill: rgba(255, 255, 255, 0.55); font-size: 9px; letter-spacing: 0.22em; }
-.al-small { fill: #fff; font-size: 11px; letter-spacing: 0.16em; }
-.al-value { fill: #fff; font: 700 14px 'Orbitron', sans-serif; letter-spacing: 0.1em; }
-.al-title { fill: rgba(255, 255, 255, 0.6); font-size: 10px; letter-spacing: 0.5em; }
 .al-tab { fill: #000; font: 700 12px 'Orbitron', sans-serif; letter-spacing: 0.2em; }
 
-/* Shapes */
 .al-border { fill: none; stroke: #fff; vector-effect: non-scaling-stroke; }
 .al-border--outer { stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 0; animation: al-draw 700ms ease-out both; }
 .al-border--mid, .al-border--inner { stroke-width: 1; stroke-opacity: 0.55; }
 .al-line { fill: none; stroke: #fff; stroke-opacity: 0.55; stroke-width: 1; }
+.al-window { fill: none; stroke: #fff; stroke-opacity: 0.4; stroke-width: 1; stroke-dasharray: 3 4; }
+.al-fill { fill: #fff; }
 .al-ruler { stroke: #fff; stroke-opacity: 0.5; stroke-width: 1; }
 .al-vent { fill: #fff; fill-opacity: 0.8; }
 .al-seg { fill: #fff; fill-opacity: 0.85; }
 .al-plate { fill: none; stroke: #fff; stroke-width: 1.5; }
 .al-dots { stroke: #fff; stroke-opacity: 0.7; stroke-width: 2; stroke-dasharray: 1 5; }
 .al-bracket { fill: none; stroke: #fff; stroke-width: 2; }
-.al-ring { fill: none; stroke: #fff; }
-.al-ring--dash { stroke-opacity: 0.7; stroke-width: 1; stroke-dasharray: 2 7; }
-.al-ring--seg { stroke-width: 3; stroke-opacity: 0.95; }
-.al-ring--thin { stroke-opacity: 0.35; stroke-width: 1; }
-.al-ring--tick { stroke-width: 2; stroke-opacity: 0.9; }
-.al-spin-slow { transform-origin: 280px 140px; animation: al-spin 24s linear infinite; }
-.al-spin-rev { transform-origin: 280px 140px; animation: al-spin 9s linear infinite reverse; }
-.al-sweep { fill: rgba(255, 255, 255, 0.07); animation: al-sweep 2.4s ease-in-out infinite; }
-.al-eq rect { fill: #fff; fill-opacity: 0.85; transform-box: fill-box; transform-origin: 50% 100%; animation: al-eq 900ms ease-in-out infinite alternate; }
-.al-state { font-size: 13px; }
-
-.al-ring--tick2 { stroke-width: 1.4; stroke-opacity: 0.8; }
-.al-degree { fill: rgba(255, 255, 255, 0.6); font-size: 8px; letter-spacing: 0.1em; }
-.al-wave { fill: none; stroke: #fff; stroke-width: 1.4; stroke-dasharray: 4 3; animation: al-wave 1.2s linear infinite; }
-.al-dump text { animation: al-flick 2.2s steps(1) infinite; }
-
-/* Pseudo-3D gimbal behind the icon. */
-.al-gyro {
-  position: absolute;
-  left: 170px;
-  top: 30px;
-  width: 220px;
-  height: 220px;
-  perspective: 620px;
-  transform-style: preserve-3d;
-}
-.al-g { position: absolute; inset: 0; transform-style: preserve-3d; }
-.al-g svg { display: block; }
-.al-g--floor { transform: translateY(70px) rotateX(76deg) scale(0.78); opacity: 0.8; }
-.al-g--floor svg { animation: al-spinz 30s linear infinite; }
-.al-g--a { animation: al-gy 9s linear infinite; }
-.al-g--b { animation: al-gx 12s linear infinite; opacity: 0.8; }
-.al-g--c { animation: al-gd 7s linear infinite; opacity: 0.9; }
-.al-g--core {
-  inset: 70px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 68%);
-  animation: al-core 2.4s ease-in-out infinite;
-}
-.app-launch__icon { animation: al-float 3.2s ease-in-out infinite; }
-.app-launch__icon img { filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.8)); }
+.al-stripe { fill: #fff; fill-opacity: 0.75; animation: al-flick 2.4s steps(1) infinite; }
+.al-sweep { fill: rgba(255, 255, 255, 0.06); animation: al-sweep 2.6s ease-in-out infinite; }
 
 /* Progress cells along the bottom rail. */
 .al-cells rect { fill: #fff; fill-opacity: 0.14; transition: fill-opacity 220ms ease-out; }
@@ -112,31 +79,15 @@
 .app-launch[data-phase='failed'] .al-cells rect:nth-child(-n+3) { fill-opacity: 0.35; }
 
 .app-launch[data-phase='done'] .app-launch__card { animation: al-out 800ms ease-in forwards; }
-.app-launch[data-phase='failed'] .al-spin-slow,
-.app-launch[data-phase='failed'] .al-spin-rev,
-.app-launch[data-phase='failed'] .al-eq rect { animation: none; }
 .app-launch[data-phase='failed'] .al-sweep { display: none; }
-.app-launch[data-phase='failed'] .al-g,
-.app-launch[data-phase='failed'] .al-g svg,
-.app-launch[data-phase='failed'] .app-launch__icon,
-.app-launch[data-phase='failed'] .al-wave { animation: none; opacity: 0.35; }
-.app-launch[data-phase='failed'] .al-eq rect { transform: scaleY(0.2); }
+.app-launch[data-phase='failed'] .al-stripe { animation: none; fill-opacity: 0.3; }
+.app-launch[data-phase='failed'] .app-launch__icon { opacity: 0.4; }
 
 @keyframes al-in { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
 @keyframes al-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.05); } }
 @keyframes al-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes al-spin { to { transform: rotate(360deg); } }
 @keyframes al-sweep { from { transform: translateX(-60px); } to { transform: translateX(560px); } }
-@keyframes al-eq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
-@keyframes al-gy { to { transform: rotateY(360deg); } }
-@keyframes al-gx { to { transform: rotateX(360deg) rotateZ(25deg); } }
-@keyframes al-gd { from { transform: rotateX(60deg) rotateY(30deg) rotateZ(0); } to { transform: rotateX(60deg) rotateY(30deg) rotateZ(360deg); } }
-@keyframes al-spinz { to { transform: rotate(360deg); } }
-@keyframes al-core { 50% { transform: scale(1.18); opacity: 0.6; } }
-@keyframes al-float { 50% { transform: translateY(-4px); } }
-@keyframes al-wave { to { stroke-dashoffset: -14; } }
-@keyframes al-flick { 0%, 90% { fill-opacity: 1; } 95% { fill-opacity: 0.3; } }
+@keyframes al-flick { 0%, 88% { fill-opacity: 0.75; } 94% { fill-opacity: 0.2; } }
 @media (prefers-reduced-motion: reduce) {
-  .app-launch__card, .al-border--outer, .al-spin-slow, .al-spin-rev, .al-sweep, .al-eq rect,
-  .al-g, .al-g svg, .al-g--core, .app-launch__icon, .al-wave, .al-dump text { animation: none !important; }
+  .app-launch__card, .al-border--outer, .al-sweep, .al-stripe { animation: none !important; }
 }
