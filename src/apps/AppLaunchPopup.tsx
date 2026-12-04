@@ -15,11 +15,11 @@ const MIRROR = 'translate(900 0) scale(-1 1)';
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
-function Svg({ className, z, children }: { className: string; z: number; children: React.ReactNode }) {
+function Svg({ className, z, depth = 0, children }: { className: string; z: number; depth?: number; children: React.ReactNode }) {
   return (
     <svg
       className={`al-layer ${className}`}
-      style={{ transform: `translateZ(${z}px)` }}
+      style={{ transform: `translateZ(${z}px)`, '--d': depth } as React.CSSProperties}
       width="900"
       height="560"
       viewBox="0 0 900 560"
@@ -144,6 +144,31 @@ function Details({ failed }: { failed: boolean }) {
   );
 }
 
+/** Impact waves, energy pulses along the outlines and flying shards. */
+function Effects() {
+  return (
+    <>
+      {[0, 1, 2].map((i) => (
+        <path key={i} className="al-shock" d={CORE} style={{ animationDelay: `${620 + i * 130}ms` }} />
+      ))}
+      <path className="al-pulse" d={CORE} pathLength={100} />
+      <path className="al-pulse al-pulse--late" d={CORE} pathLength={100} />
+      <g className="al-jaw al-jaw--left"><path className="al-pulse" d={JAW} pathLength={100} /></g>
+      <g className="al-jaw al-jaw--right"><g transform={MIRROR}><path className="al-pulse" d={JAW} pathLength={100} /></g></g>
+      {range(28).map((i) => {
+        const angle = (i / 28) * Math.PI * 2;
+        const reach = 330 + ((i * 53) % 170);
+        const style = {
+          '--x': `${Math.round(Math.cos(angle) * reach)}px`,
+          '--y': `${Math.round(Math.sin(angle) * reach * 0.65)}px`,
+          animationDelay: `${600 + ((i * 37) % 160)}ms`,
+        } as React.CSSProperties;
+        return <rect key={i} className="al-shard" x="446" y="278" width={6 + ((i * 7) % 18)} height={2 + (i % 3)} style={style} />;
+      })}
+    </>
+  );
+}
+
 function shorten(name: string, max: number): string {
   return name.length > max ? `${name.slice(0, max - 1)}…` : name;
 }
@@ -170,7 +195,7 @@ export default function AppLaunchPopup() {
             const shade = 75 - d * 2.8;
             const edge = d === DEPTH || d === DEPTH / 2 ? '#e6ebf0' : `rgb(${shade},${shade + 7},${shade + 15})`;
             return (
-              <Svg key={d} className="al-depth" z={-d * 2.6}>
+              <Svg key={d} className="al-depth" z={-d * 2.6} depth={d}>
                 <Plates fill={edge} stroke={edge} />
               </Svg>
             );
@@ -203,6 +228,9 @@ export default function AppLaunchPopup() {
           <Svg className="al-details" z={14}>
             <Details failed={failed} />
           </Svg>
+          <Svg className="al-fx" z={20}>
+            <Effects />
+          </Svg>
           <div className="app-launch__icon">
             {launch.iconUrl && !iconFailed ? (
               <img src={launch.iconUrl} alt="" onError={() => setIconFailed(true)} />
@@ -218,7 +246,9 @@ export default function AppLaunchPopup() {
             )}
             <LaunchText text={source} x={450} y={418} unit={1.9} maxWidth={300} variant="plain" />
           </Svg>
+          <div className="al-beam" />
         </div>
+        <div className="al-flash" />
       </div>
     </div>
   );

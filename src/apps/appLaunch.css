@@ -17,7 +17,7 @@
   height: 560px;
   scale: 0.82;
   perspective: 1500px;
-  animation: al-in 320ms ease-out both;
+  animation: al-in 120ms linear both;
 }
 @media (max-width: 820px), (max-height: 540px) { .app-launch__card { scale: 0.58; } }
 @media (max-width: 540px) { .app-launch__card { scale: 0.4; } }
@@ -28,7 +28,7 @@
   inset: 0;
   transform-style: preserve-3d;
   transform: translate(-30px, 13px) rotateX(17deg) rotateY(-23deg) rotateZ(2deg);
-  animation: al-dock 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both, al-hover 4s ease-in-out 900ms infinite alternate;
+  animation: al-dock 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) both, al-hover 4s ease-in-out 1100ms infinite alternate;
 }
 .al-layer { position: absolute; left: 0; top: 0; display: block; overflow: visible; }
 .al-details { filter: drop-shadow(5px 9px 3px #000); }
@@ -70,8 +70,8 @@
 .al-bolt { fill: #0b0e11; stroke: #fff; stroke-width: 1.2; }
 .al-led { fill: #fff; fill-opacity: 0.9; animation: al-led 1.6s steps(1) infinite; }
 .al-sweep { fill: rgba(255, 255, 255, 0.07); animation: al-sweep 2.6s ease-in-out infinite; }
-.al-jaw--left { animation: al-jaw-left 700ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
-.al-jaw--right { animation: al-jaw-right 700ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.al-jaw--left { animation: al-jaw-left 760ms cubic-bezier(0.7, 0, 0.2, 1) both, al-clamp-left 2.6s ease-in-out 1.6s infinite; }
+.al-jaw--right { animation: al-jaw-right 760ms cubic-bezier(0.7, 0, 0.2, 1) both, al-clamp-right 2.6s ease-in-out 1.6s infinite; }
 
 /* Progress cells along the bottom rail. */
 .al-cells rect { fill: #fff; fill-opacity: 0.14; transition: fill-opacity 220ms ease-out; }
@@ -80,25 +80,74 @@
 .app-launch[data-phase='done'] .al-cells rect { fill-opacity: 0.95; }
 .app-launch[data-phase='failed'] .al-cells rect:nth-child(-n+3) { fill-opacity: 0.35; }
 
-.app-launch[data-phase='done'] .app-launch__card { animation: al-out 800ms ease-in forwards; }
-.app-launch[data-phase='failed'] .al-sweep { display: none; }
+
+/* Entry: the slab layers rush together, the jaws slam shut, then the icon drops in. */
+.al-depth { animation: al-assemble 800ms cubic-bezier(0.6, 0, 0.2, 1) both; animation-delay: calc(var(--d) * 14ms); }
+.al-face { animation: al-materialise 620ms steps(14) both; }
+.al-details { animation: al-project 700ms cubic-bezier(0.2, 0.9, 0.2, 1) 260ms both; }
+.app-launch__icon { animation: al-drop 620ms cubic-bezier(0.3, 1.5, 0.5, 1) 380ms both, al-levitate 2.2s ease-in-out 1s infinite alternate; }
+.al-top { animation: al-decode 560ms steps(9) 760ms both, al-glitch 3.1s steps(1) 1.8s infinite; }
+
+.al-fx { pointer-events: none; }
+.al-shock { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; transform-origin: 450px 280px; opacity: 0; animation: al-shock 800ms ease-out forwards; }
+.al-pulse { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: square; stroke-dasharray: 9 91; filter: drop-shadow(0 0 7px #bfe6ff); animation: al-run 1.7s linear 900ms infinite both; }
+.al-pulse--late { animation-delay: 1750ms; }
+.al-shard { fill: #fff; opacity: 0; animation: al-shard 850ms cubic-bezier(0.1, 0.8, 0.3, 1) forwards; }
+.al-beam { position: absolute; left: 250px; top: 120px; width: 400px; height: 320px; overflow: hidden; transform: translateZ(52px); }
+.al-beam::before { content: ''; position: absolute; left: 0; right: 0; top: -70px; height: 60px; background: linear-gradient(transparent, rgba(190, 230, 255, 0.22)); border-bottom: 2px solid rgba(255, 255, 255, 0.8); animation: al-beam 2.4s ease-in-out 1s infinite; opacity: 0; }
+.al-flash { position: absolute; left: 150px; top: 276px; width: 600px; height: 3px; background: #fff; box-shadow: 0 0 30px 8px rgba(190, 230, 255, 0.8); opacity: 0; animation: al-flash 520ms ease-out 560ms; }
+
+/* Progress cells along the bottom rail. */
+.app-launch[data-phase='opening'] .al-pulse { animation-duration: 0.8s; }
+
+/* Exit: the slab bursts apart and the picture collapses like a switched-off tube. */
+.app-launch[data-phase='done'] .app-launch__card { animation: al-out 850ms cubic-bezier(0.6, 0, 0.9, 0.4) forwards; }
+.app-launch[data-phase='done'] .al-depth { animation: al-burst 600ms ease-in forwards; }
+.app-launch[data-phase='done'] .al-flash { animation: al-flash 500ms ease-out 380ms; }
+.app-launch[data-phase='failed'] :is(.al-sweep, .al-beam, .al-pulse, .al-shard, .al-shock) { display: none; }
 .app-launch[data-phase='failed'] .al-led { animation: none; fill-opacity: 0.22; }
-.app-launch[data-phase='failed'] .app-launch__icon { opacity: 0.35; }
+.app-launch[data-phase='failed'] .al-jaw { animation: none; }
+.app-launch[data-phase='failed'] .app-launch__icon { opacity: 0.35; animation: none; }
+.app-launch[data-phase='failed'] .app-launch__card { animation: al-deny 420ms steps(8); }
 
 @keyframes al-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes al-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.06); } }
+@keyframes al-out {
+  0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  45% { opacity: 1; transform: scale(1.12); filter: brightness(1.8); }
+  75% { opacity: 1; transform: scale(1.2, 0.02); filter: brightness(4); }
+  100% { opacity: 0; transform: scale(0, 0.01); filter: brightness(5); }
+}
 @keyframes al-dock {
-  from { transform: translate(-30px, 13px) rotateX(42deg) rotateY(-55deg) rotateZ(6deg) scale(0.82); }
-  to { transform: translate(-30px, 13px) rotateX(17deg) rotateY(-23deg) rotateZ(2deg); }
+  0% { transform: translate(-30px, 13px) rotateX(78deg) rotateY(-190deg) rotateZ(35deg) scale(0.15); }
+  58% { transform: translate(-30px, 13px) rotateX(2deg) rotateY(12deg) rotateZ(-4deg) scale(1.13); }
+  74% { transform: translate(-30px, 13px) rotateX(25deg) rotateY(-33deg) rotateZ(4deg) scale(0.96); }
+  100% { transform: translate(-30px, 13px) rotateX(17deg) rotateY(-23deg) rotateZ(2deg); }
 }
 @keyframes al-hover {
   from { transform: translate(-30px, 13px) rotateX(17deg) rotateY(-23deg) rotateZ(2deg); }
   to { transform: translate(-20px, 13px) rotateX(11deg) rotateY(-14deg) rotateZ(1deg); }
 }
-@keyframes al-jaw-left { from { transform: translateX(-90px); } to { transform: translateX(0); } }
-@keyframes al-jaw-right { from { transform: translateX(90px); } to { transform: translateX(0); } }
+@keyframes al-assemble { from { translate: 0 0 calc(var(--d) * -45px); opacity: 0; } 30% { opacity: 1; } to { translate: 0 0 0; opacity: 1; } }
+@keyframes al-burst { to { translate: 0 0 calc(var(--d) * -38px); opacity: 0; } }
+@keyframes al-materialise { from { clip-path: inset(50% 0 50% 0); } to { clip-path: inset(-20% -20% -20% -20%); } }
+@keyframes al-project { from { translate: 0 0 320px; opacity: 0; } to { translate: 0 0 0; opacity: 1; } }
+@keyframes al-drop { from { translate: 0 -40px 600px; scale: 2.6; opacity: 0; } to { translate: 0 0 0; scale: 1; opacity: 1; } }
+@keyframes al-levitate { from { translate: 0 0 0; } to { translate: 0 -6px 26px; } }
+@keyframes al-decode { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-20% -20% -20% -20%); } }
+@keyframes al-glitch { 0%, 100% { translate: 0; } 90% { translate: -9px 0; clip-path: inset(66% 0 24% 0); } 93% { translate: 8px 0; clip-path: inset(69% 0 27% 0); } 96% { translate: -3px 0; clip-path: none; } 98% { translate: 0; } }
+@keyframes al-jaw-left { 0% { transform: translate(-330px, -140px) rotate(-38deg); } 80% { transform: translate(16px, 0); } 90% { transform: translate(-12px, 0); } 100% { transform: translate(0, 0); } }
+@keyframes al-jaw-right { 0% { transform: translate(330px, 140px) rotate(-38deg); } 80% { transform: translate(-16px, 0); } 90% { transform: translate(12px, 0); } 100% { transform: translate(0, 0); } }
+@keyframes al-clamp-left { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(-16px); } 86% { transform: translateX(3px); } }
+@keyframes al-clamp-right { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(16px); } 86% { transform: translateX(-3px); } }
+@keyframes al-shock { from { opacity: 0.9; transform: scale(0.35); } to { opacity: 0; transform: scale(1.9); } }
+@keyframes al-run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes al-shard { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(var(--x), var(--y)); } }
+@keyframes al-beam { 0% { transform: translateY(0); opacity: 0; } 15%, 75% { opacity: 1; } 100% { transform: translateY(390px); opacity: 0; } }
+@keyframes al-flash { 0% { opacity: 1; transform: scaleX(0.1); } 100% { opacity: 0; transform: scaleX(1.5); } }
+@keyframes al-deny { 0%, 100% { translate: 0; } 20%, 60% { translate: -16px 0; } 40%, 80% { translate: 16px 0; } }
 @keyframes al-led { 0% { fill-opacity: 0.9; } 55% { fill-opacity: 0.3; } 75% { fill-opacity: 0.9; } }
 @keyframes al-sweep { from { transform: translateX(0); } to { transform: translateX(560px); } }
 @media (prefers-reduced-motion: reduce) {
-  .app-launch__card, .al-rig, .al-sweep, .al-led, .al-jaw { animation: none !important; }
+  .app-launch *, .app-launch *::before { animation: none !important; }
+  .al-shard, .al-shock, .al-pulse, .al-beam, .al-flash { display: none; }
 }
