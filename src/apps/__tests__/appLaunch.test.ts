@@ -54,7 +54,7 @@ describe('handleOpenApp', () => {
   it('reports a failed launch', async () => {
     mockApi('Spotify', false);
     await handleOpenApp('open spotify', 'en', () => true);
-    expect(events.at(-2)).toBe("say:I couldn't open Spotify.");
+    expect(events[events.length - 2]).toBe("say:I couldn't open Spotify.");
   });
 
   it('speaks Hindi and Telugu confirmations', async () => {

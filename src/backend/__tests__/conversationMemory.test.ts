@@ -34,7 +34,7 @@ describe('ConversationMemory', () => {
     for (let i = 0; i < 6; i += 1) memory.add(`q${i}`, 'x'.repeat(5000));
     const size = memory.history().reduce((sum, m) => sum + m.content.length, 0);
     expect(size).toBeLessThanOrEqual(MEMORY_MAX_CHARS);
-    expect(memory.history().at(-2)?.content).toBe('q5');
+    expect(memory.history().slice(-2)[0]?.content).toBe('q5');
   });
 
   it('forgets after a long quiet period', () => {
