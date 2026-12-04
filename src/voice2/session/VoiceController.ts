@@ -111,6 +111,7 @@ export class VoiceController {
 
     await VoskWakeWord.start({
       onWake: (phrase, text, isPartial) => this.handleWake(phrase, text, isPartial),
+      onShutdown: () => this.handleShutdownPhrase(),
       onPartial: (text) => this.handlePartial(text),
       onFinal: (text) => this.handleFinal(text),
       onError: (err) => this.handleVoskError(err),
@@ -167,6 +168,20 @@ export class VoiceController {
     const remaining = this.cooldownUntil - Date.now();
     if (remaining > 0) return `tts_cooldown ${(remaining / 1000).toFixed(1)}s`;
     return null;
+  }
+
+  private shutdownHandler: (() => void) | null = null;
+
+  setShutdownHandler(handler: (() => void) | null): void {
+    this.shutdownHandler = handler;
+  }
+
+  /** "Kaira shut down" said in one breath is acted on without a second capture. */
+  private handleShutdownPhrase(): void {
+    if (this.isSpeechBlocked() || VoskWakeWord.isSettling()) return;
+    console.log('[KAIRA voice] Shutdown phrase matched');
+    this.wakeInterceptor?.();
+    this.shutdownHandler?.();
   }
 
   private handleWake(phrase: string, text: string, isPartial: boolean): void {

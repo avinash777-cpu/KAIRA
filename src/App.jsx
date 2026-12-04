@@ -892,6 +892,7 @@ export default function App() {
   // Wire voice session to assistant
   useEffect(() => {
     voiceSession.setWakeInterceptor(() => ttsController.stop());
+    voiceSession.setShutdownHandler(() => { void handleShutdown('kaira shut down', 'en', () => true); });
     let turnToken = 0;
     setVoiceCommandHandler((text, lang) => {
       const myToken = ++turnToken;
@@ -934,6 +935,7 @@ export default function App() {
     });
     return () => {
       voiceSession.setWakeInterceptor(null);
+      voiceSession.setShutdownHandler(null);
     };
   }, [assistant]);
 

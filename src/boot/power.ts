@@ -44,6 +44,7 @@ export async function handleShutdown(
   isCurrent: () => boolean,
 ): Promise<boolean> {
   if (!parseShutdown(text)) return false;
+  if (phase === 'shutdown' || phase === 'off') return true;
   ttsController.feed(SAY[lang], lang);
   await ttsController.finish();
   if (isCurrent()) setPowerPhase(canAnimate() ? 'shutdown' : 'off');

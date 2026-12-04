@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseShutdown } from '../parseShutdown';
 
 describe('parseShutdown', () => {
-  it.each(['Kaira shut down', 'kaira, shutdown.', 'shut down Kaira', 'please power off', 'kaira band ho jao', 'Kaira shutdown cheyyi', 'షట్ డౌన్ చెయ్యి', 'बंद हो जाओ'])(
+  it.each(['Kaira shut down', 'kaira, shutdown.', 'shut down Kaira', 'please power off', 'kaira band ho jao', 'Kaira shutdown cheyyi', 'షట్ డౌన్ చెయ్యి', 'बंद हो जाओ', 'Kira, shut-down', 'Kaira, can you shut down', 'షట్\u200cడౌన్'])(
     'accepts %s',
     (text) => expect(parseShutdown(text)).toBe(true),
   );

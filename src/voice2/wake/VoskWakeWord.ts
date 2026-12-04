@@ -17,6 +17,7 @@ type ErrorCallback = (error: string) => void;
 
 interface VoskWakeWordOptions {
   onWake?: WakeCallback;
+  onShutdown?: () => void;
   onPartial?: PartialCallback;
   onFinal?: FinalCallback;
   onError?: ErrorCallback;
@@ -68,7 +69,11 @@ const WAKE_PHRASE_SET = new Set(WAKE_PHRASES);
 const STOP_GRAMMAR_PHRASES = [...HARD_STOP_PHRASES, ...SLEEP_PHRASES];
 // Grammar contains wake phrases plus the small stop-word set; no [unk] so
 // unknown words are rejected.
-const WAKE_GRAMMAR = [...WAKE_PHRASES, ...STOP_GRAMMAR_PHRASES];
+// Without these the grammar can only hear "shut down" as the stop word "shut up".
+const SHUTDOWN_PHRASES = WAKE_PHRASES.map((wake) => `${wake} shut down`);
+const WAKE_GRAMMAR = [...WAKE_PHRASES, ...STOP_GRAMMAR_PHRASES, ...SHUTDOWN_PHRASES];
+// Higher than a plain wake, because this acts without a follow-up question.
+const SHUTDOWN_MIN_CONFIDENCE = 0.8;
 
 export interface WakeHeardEntry {
   readonly text: string;
@@ -161,6 +166,15 @@ function recordWakeHeard(
 function checkWakeMatch(text: string, isPartial = false, confidence: number | null = null): void {
   const phrase = matchWakePhrase(text);
   recordWakeHeard(text, isPartial, phrase, confidence);
+  if (SHUTDOWN_PHRASES.includes(normalizeText(text))) {
+    // Wait for the final result, so a half-heard phrase never shuts KAIRA down.
+    if (isPartial) return;
+    if ((confidence ?? 0) >= SHUTDOWN_MIN_CONFIDENCE && !singletonOptions?.isWakeBlocked?.()) {
+      lastWakeTime = Date.now();
+      singletonOptions?.onShutdown?.();
+      return;
+    }
+  }
   if (!phrase) return;
 
   // Confidence gate: require minimum confidence when available
