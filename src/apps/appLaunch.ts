@@ -99,7 +99,7 @@ export async function handleOpenApp(
   }
   if (opened) {
     set({ ...snapshot, phase: 'done' });
-    hideLater(900);
+    hideLater(1300);
   } else {
     set({ ...snapshot, phase: 'failed' });
     hideLater(2200);

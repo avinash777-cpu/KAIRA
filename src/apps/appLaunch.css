@@ -28,7 +28,7 @@
   inset: 0;
   transform-style: preserve-3d;
   transform: translate(-30px, 13px) rotateX(17deg) rotateY(-23deg) rotateZ(2deg);
-  animation: al-dock 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) both, al-hover 4s ease-in-out 1100ms infinite alternate;
+  animation: al-dock 1500ms linear both, al-hover 4s ease-in-out 1500ms infinite alternate;
 }
 .al-layer { position: absolute; left: 0; top: 0; display: block; overflow: visible; }
 .al-details { filter: drop-shadow(5px 9px 3px #000); }
@@ -70,8 +70,8 @@
 .al-bolt { fill: #0b0e11; stroke: #fff; stroke-width: 1.2; }
 .al-led { fill: #fff; fill-opacity: 0.9; animation: al-led 1.6s steps(1) infinite; }
 .al-sweep { fill: rgba(255, 255, 255, 0.07); animation: al-sweep 2.6s ease-in-out infinite; }
-.al-jaw--left { animation: al-jaw-left 760ms cubic-bezier(0.7, 0, 0.2, 1) both, al-clamp-left 2.6s ease-in-out 1.6s infinite; }
-.al-jaw--right { animation: al-jaw-right 760ms cubic-bezier(0.7, 0, 0.2, 1) both, al-clamp-right 2.6s ease-in-out 1.6s infinite; }
+.al-jaw--left { animation: al-jaw-left 1100ms linear both, al-clamp-left 2.6s ease-in-out 1.9s infinite; }
+.al-jaw--right { animation: al-jaw-right 1100ms linear both, al-clamp-right 2.6s ease-in-out 1.9s infinite; }
 
 /* Progress cells along the bottom rail. */
 .al-cells rect { fill: #fff; fill-opacity: 0.14; transition: fill-opacity 220ms ease-out; }
@@ -82,11 +82,11 @@
 
 
 /* Entry: the slab layers rush together, the jaws slam shut, then the icon drops in. */
-.al-depth { animation: al-assemble 800ms cubic-bezier(0.6, 0, 0.2, 1) both; animation-delay: calc(var(--d) * 14ms); }
-.al-face { animation: al-materialise 620ms steps(14) both; }
-.al-details { animation: al-project 700ms cubic-bezier(0.2, 0.9, 0.2, 1) 260ms both; }
-.app-launch__icon { animation: al-drop 620ms cubic-bezier(0.3, 1.5, 0.5, 1) 380ms both, al-levitate 2.2s ease-in-out 1s infinite alternate; }
-.al-top { animation: al-decode 560ms steps(9) 760ms both, al-glitch 3.1s steps(1) 1.8s infinite; }
+.al-depth { animation: al-assemble 1100ms cubic-bezier(0.45, 0, 0.15, 1) both; animation-delay: calc(var(--d) * 14ms); }
+.al-face { animation: al-materialise 900ms cubic-bezier(0.45, 0, 0.15, 1) both; }
+.al-details { animation: al-project 950ms cubic-bezier(0.16, 1, 0.3, 1) 300ms both; }
+.app-launch__icon { animation: al-drop 900ms cubic-bezier(0.22, 1.25, 0.36, 1) 480ms both, al-levitate 2.2s ease-in-out 1.38s infinite alternate; }
+.al-top { animation: al-decode 750ms cubic-bezier(0.45, 0, 0.2, 1) 950ms both, al-glitch 3.1s steps(1) 2.2s infinite; }
 
 .al-fx { pointer-events: none; }
 .al-shock { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; transform-origin: 450px 280px; opacity: 0; animation: al-shock 800ms ease-out forwards; }
@@ -95,33 +95,47 @@
 .al-shard { fill: #fff; opacity: 0; animation: al-shard 850ms cubic-bezier(0.1, 0.8, 0.3, 1) forwards; }
 .al-beam { position: absolute; left: 250px; top: 120px; width: 400px; height: 320px; overflow: hidden; transform: translateZ(52px); }
 .al-beam::before { content: ''; position: absolute; left: 0; right: 0; top: -70px; height: 60px; background: linear-gradient(transparent, rgba(190, 230, 255, 0.22)); border-bottom: 2px solid rgba(255, 255, 255, 0.8); animation: al-beam 2.4s ease-in-out 1s infinite; opacity: 0; }
-.al-flash { position: absolute; left: 150px; top: 276px; width: 600px; height: 3px; background: #fff; box-shadow: 0 0 30px 8px rgba(190, 230, 255, 0.8); opacity: 0; animation: al-flash 520ms ease-out 560ms; }
+.al-flash { position: absolute; left: 150px; top: 276px; width: 600px; height: 3px; background: #fff; box-shadow: 0 0 30px 8px rgba(190, 230, 255, 0.8); opacity: 0; animation: al-flash 600ms ease-out 760ms; }
 
 /* Progress cells along the bottom rail. */
 .app-launch[data-phase='opening'] .al-pulse { animation-duration: 0.8s; }
 
-/* Exit: the slab bursts apart and the picture collapses like a switched-off tube. */
-.app-launch[data-phase='done'] .app-launch__card { animation: al-out 850ms cubic-bezier(0.6, 0, 0.9, 0.4) forwards; }
-.app-launch[data-phase='done'] .al-depth { animation: al-burst 600ms ease-in forwards; }
-.app-launch[data-phase='done'] .al-flash { animation: al-flash 500ms ease-out 380ms; }
+/* Exit: jaws unlock and fly off, the icon launches at the viewer, the slab fans
+   apart, then everything folds into a line of light. 1300ms, matching appLaunch.ts. */
+.app-launch[data-phase='done'] .app-launch__card { animation: al-out 1300ms linear forwards; }
+.app-launch[data-phase='done'] .al-jaw--left { animation: al-eject-left 900ms cubic-bezier(0.5, 0, 0.75, 0) 120ms forwards; }
+.app-launch[data-phase='done'] .al-jaw--right { animation: al-eject-right 900ms cubic-bezier(0.5, 0, 0.75, 0) 120ms forwards; }
+.app-launch[data-phase='done'] .app-launch__icon { animation: al-launch 950ms cubic-bezier(0.6, -0.04, 0.8, 0.4) forwards; }
+.app-launch[data-phase='done'] .al-depth { animation: al-burst 850ms cubic-bezier(0.55, 0, 0.85, 0.35) forwards; animation-delay: calc(180ms + var(--d) * 8ms); }
+.app-launch[data-phase='done'] :is(.al-details, .al-top) { animation: al-peel 800ms cubic-bezier(0.55, 0, 0.85, 0.35) 220ms forwards; }
+.app-launch[data-phase='done'] .al-shock { animation: al-implode 650ms ease-in forwards; }
+.app-launch[data-phase='done'] .al-flash { animation: al-flash-out 420ms ease-out 880ms; }
 .app-launch[data-phase='failed'] :is(.al-sweep, .al-beam, .al-pulse, .al-shard, .al-shock) { display: none; }
 .app-launch[data-phase='failed'] .al-led { animation: none; fill-opacity: 0.22; }
 .app-launch[data-phase='failed'] .al-jaw { animation: none; }
 .app-launch[data-phase='failed'] .app-launch__icon { opacity: 0.35; animation: none; }
-.app-launch[data-phase='failed'] .app-launch__card { animation: al-deny 420ms steps(8); }
+.app-launch[data-phase='failed'] .app-launch__card { animation: al-deny 420ms ease-in-out, al-fold 450ms ease-in 1750ms forwards; }
 
 @keyframes al-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes al-out {
-  0% { opacity: 1; transform: scale(1); filter: brightness(1); }
-  45% { opacity: 1; transform: scale(1.12); filter: brightness(1.8); }
-  75% { opacity: 1; transform: scale(1.2, 0.02); filter: brightness(4); }
-  100% { opacity: 0; transform: scale(0, 0.01); filter: brightness(5); }
+  0% { opacity: 1; transform: scale(1) rotate(0deg); animation-timing-function: ease-in-out; }
+  16% { transform: scale(0.94) rotate(-1.5deg); animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0); }
+  66% { opacity: 1; transform: scale(1.1) rotate(4deg); filter: brightness(1.7); animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0); }
+  84% { opacity: 1; transform: scale(1.15, 0.012) rotate(0deg); filter: brightness(4); }
+  100% { opacity: 0; transform: scale(0, 0.008); filter: brightness(5); }
 }
+@keyframes al-fold { to { opacity: 0; transform: scale(1.1, 0.01); filter: brightness(3); } }
+@keyframes al-eject-left { 0% { transform: translate(0, 0); } 25% { transform: translate(26px, 0); } 100% { transform: translate(-460px, 90px) rotate(34deg); opacity: 0; } }
+@keyframes al-eject-right { 0% { transform: translate(0, 0); } 25% { transform: translate(-26px, 0); } 100% { transform: translate(460px, -90px) rotate(34deg); opacity: 0; } }
+@keyframes al-launch { 0% { translate: 0 0 0; scale: 1; opacity: 1; } 75% { opacity: 1; } 100% { translate: 0 -20px 760px; scale: 1.7; opacity: 0; } }
+@keyframes al-peel { to { translate: 0 0 380px; opacity: 0; } }
+@keyframes al-implode { 0% { opacity: 0; transform: scale(1.9); } 40% { opacity: 0.9; } 100% { opacity: 0; transform: scale(0.1); } }
+@keyframes al-flash-out { 0% { opacity: 0; transform: scaleX(1.5); } 35% { opacity: 1; transform: scaleX(1.1); } 100% { opacity: 0; transform: scaleX(0); } }
 @keyframes al-dock {
-  0% { transform: translate(-30px, 13px) rotateX(78deg) rotateY(-190deg) rotateZ(35deg) scale(0.15); }
-  58% { transform: translate(-30px, 13px) rotateX(2deg) rotateY(12deg) rotateZ(-4deg) scale(1.13); }
-  74% { transform: translate(-30px, 13px) rotateX(25deg) rotateY(-33deg) rotateZ(4deg) scale(0.96); }
-  100% { transform: translate(-30px, 13px) rotateX(17deg) rotateY(-23deg) rotateZ(2deg); }
+  0% { transform: translate(-30px, 13px) rotateX(78deg) rotateY(-190deg) rotateZ(35deg) scale(0.15); animation-timing-function: cubic-bezier(0.3, 0.5, 0.4, 1); }
+  56% { transform: translate(-30px, 13px) rotateX(7deg) rotateY(2deg) rotateZ(-2.5deg) scale(1.08); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  78% { transform: translate(-30px, 13px) rotateX(21deg) rotateY(-28deg) rotateZ(3deg) scale(0.98); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  100% { transform: translate(-30px, 13px) rotateX(17deg) rotateY(-23deg) rotateZ(2deg) scale(1); }
 }
 @keyframes al-hover {
   from { transform: translate(-30px, 13px) rotateX(17deg) rotateY(-23deg) rotateZ(2deg); }
@@ -135,8 +149,8 @@
 @keyframes al-levitate { from { translate: 0 0 0; } to { translate: 0 -6px 26px; } }
 @keyframes al-decode { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-20% -20% -20% -20%); } }
 @keyframes al-glitch { 0%, 100% { translate: 0; } 90% { translate: -9px 0; clip-path: inset(66% 0 24% 0); } 93% { translate: 8px 0; clip-path: inset(69% 0 27% 0); } 96% { translate: -3px 0; clip-path: none; } 98% { translate: 0; } }
-@keyframes al-jaw-left { 0% { transform: translate(-330px, -140px) rotate(-38deg); } 80% { transform: translate(16px, 0); } 90% { transform: translate(-12px, 0); } 100% { transform: translate(0, 0); } }
-@keyframes al-jaw-right { 0% { transform: translate(330px, 140px) rotate(-38deg); } 80% { transform: translate(-16px, 0); } 90% { transform: translate(12px, 0); } 100% { transform: translate(0, 0); } }
+@keyframes al-jaw-left { 0% { transform: translate(-330px, -140px) rotate(-38deg); animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1); } 70% { transform: translate(14px, 0) rotate(0deg); animation-timing-function: ease-in-out; } 86% { transform: translate(-6px, 0); animation-timing-function: ease-in-out; } 100% { transform: translate(0, 0); } }
+@keyframes al-jaw-right { 0% { transform: translate(330px, 140px) rotate(-38deg); animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1); } 70% { transform: translate(-14px, 0) rotate(0deg); animation-timing-function: ease-in-out; } 86% { transform: translate(6px, 0); animation-timing-function: ease-in-out; } 100% { transform: translate(0, 0); } }
 @keyframes al-clamp-left { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(-16px); } 86% { transform: translateX(3px); } }
 @keyframes al-clamp-right { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(16px); } 86% { transform: translateX(-3px); } }
 @keyframes al-shock { from { opacity: 0.9; transform: scale(0.35); } to { opacity: 0; transform: scale(1.9); } }
