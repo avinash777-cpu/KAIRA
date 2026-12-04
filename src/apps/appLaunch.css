@@ -22,11 +22,12 @@
 @media (max-width: 820px), (max-height: 540px) { .app-launch__card { scale: 0.58; } }
 @media (max-width: 540px) { .app-launch__card { scale: 0.4; } }
 
+/* The tilt makes the near side look wider; the translate re-centres it on the core. */
 .al-rig {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  transform: rotateX(17deg) rotateY(-23deg) rotateZ(2deg);
+  transform: translate(-30px, 13px) rotateX(17deg) rotateY(-23deg) rotateZ(2deg);
   animation: al-dock 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both, al-hover 4s ease-in-out 900ms infinite alternate;
 }
 .al-layer { position: absolute; left: 0; top: 0; display: block; overflow: visible; }
@@ -87,12 +88,12 @@
 @keyframes al-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes al-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.06); } }
 @keyframes al-dock {
-  from { transform: rotateX(42deg) rotateY(-55deg) rotateZ(6deg) scale(0.82); }
-  to { transform: rotateX(17deg) rotateY(-23deg) rotateZ(2deg); }
+  from { transform: translate(-30px, 13px) rotateX(42deg) rotateY(-55deg) rotateZ(6deg) scale(0.82); }
+  to { transform: translate(-30px, 13px) rotateX(17deg) rotateY(-23deg) rotateZ(2deg); }
 }
 @keyframes al-hover {
-  from { transform: rotateX(17deg) rotateY(-23deg) rotateZ(2deg); }
-  to { transform: rotateX(11deg) rotateY(-14deg) rotateZ(1deg); }
+  from { transform: translate(-30px, 13px) rotateX(17deg) rotateY(-23deg) rotateZ(2deg); }
+  to { transform: translate(-20px, 13px) rotateX(11deg) rotateY(-14deg) rotateZ(1deg); }
 }
 @keyframes al-jaw-left { from { transform: translateX(-90px); } to { transform: translateX(0); } }
 @keyframes al-jaw-right { from { transform: translateX(90px); } to { transform: translateX(0); } }
