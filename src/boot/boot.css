@@ -52,40 +52,84 @@ html[data-boot='off'] #hud-slot-net,
 html[data-boot='off'] #hud-slot-cortex,
 html[data-boot='off'] .hud-clock,
 html[data-boot='off'] .app-shell > :not(.app-body):not(header):not(.hud-clock):not(.boot),
-html[data-boot='off'] .core-zone {
+html[data-boot='off'] .core-zone,
+html[data-boot='blackout'] header[data-region="topbar"],
+html[data-boot='blackout'] #hud-topbar-host,
+html[data-boot='blackout'] .hud-weather,
+html[data-boot='blackout'] #hud-slot-grid,
+html[data-boot='blackout'] #hud-world-map,
+html[data-boot='blackout'] #system-core-slot,
+html[data-boot='blackout'] #hud-slot-airspace,
+html[data-boot='blackout'] #hud-slot-net,
+html[data-boot='blackout'] #hud-slot-cortex,
+html[data-boot='blackout'] .hud-clock,
+html[data-boot='blackout'] .app-shell > :not(.app-body):not(header):not(.hud-clock):not(.boot),
+html[data-boot='blackout'] .core-zone {
   opacity: 0 !important;
 }
 
 /* Lights on: one widget at a time, then the AI core and everything else. */
 html[data-boot='lights'] header[data-region="topbar"],
 html[data-boot='lights'] #hud-topbar-host {
-  animation: boot-lamp 650ms linear 0ms both !important;
+  animation: boot-lamp 1300ms linear 0ms both !important;
 }
 html[data-boot='lights'] .hud-weather {
-  animation: boot-lamp 650ms linear 320ms both !important;
+  animation: boot-lamp 1300ms linear 700ms both !important;
 }
 html[data-boot='lights'] #hud-slot-grid,
 html[data-boot='lights'] #hud-world-map {
-  animation: boot-lamp 650ms linear 640ms both !important;
+  animation: boot-lamp 1300ms linear 1400ms both !important;
 }
 html[data-boot='lights'] #system-core-slot {
-  animation: boot-lamp 650ms linear 960ms both !important;
+  animation: boot-lamp 1300ms linear 2100ms both !important;
 }
 html[data-boot='lights'] #hud-slot-airspace {
-  animation: boot-lamp 650ms linear 1280ms both !important;
+  animation: boot-lamp 1300ms linear 2800ms both !important;
 }
 html[data-boot='lights'] #hud-slot-net {
-  animation: boot-lamp 650ms linear 1600ms both !important;
+  animation: boot-lamp 1300ms linear 3500ms both !important;
 }
 html[data-boot='lights'] #hud-slot-cortex {
-  animation: boot-lamp 650ms linear 1920ms both !important;
+  animation: boot-lamp 1300ms linear 4200ms both !important;
 }
 html[data-boot='lights'] .hud-clock {
-  animation: boot-lamp 650ms linear 2240ms both !important;
+  animation: boot-lamp 1300ms linear 4900ms both !important;
 }
 html[data-boot='lights'] .app-shell > :not(.app-body):not(header):not(.hud-clock):not(.boot),
 html[data-boot='lights'] .core-zone {
-  animation: boot-lamp 1100ms linear 3060ms both !important;
+  animation: boot-lamp 2000ms linear 6100ms both !important;
+}
+
+/* Lights off: the same order, ending with the core. */
+html[data-boot='lightsout'] header[data-region="topbar"],
+html[data-boot='lightsout'] #hud-topbar-host {
+  animation: boot-lamp-off 900ms linear 0ms both !important;
+}
+html[data-boot='lightsout'] .hud-weather {
+  animation: boot-lamp-off 900ms linear 450ms both !important;
+}
+html[data-boot='lightsout'] #hud-slot-grid,
+html[data-boot='lightsout'] #hud-world-map {
+  animation: boot-lamp-off 900ms linear 900ms both !important;
+}
+html[data-boot='lightsout'] #system-core-slot {
+  animation: boot-lamp-off 900ms linear 1350ms both !important;
+}
+html[data-boot='lightsout'] #hud-slot-airspace {
+  animation: boot-lamp-off 900ms linear 1800ms both !important;
+}
+html[data-boot='lightsout'] #hud-slot-net {
+  animation: boot-lamp-off 900ms linear 2250ms both !important;
+}
+html[data-boot='lightsout'] #hud-slot-cortex {
+  animation: boot-lamp-off 900ms linear 2700ms both !important;
+}
+html[data-boot='lightsout'] .hud-clock {
+  animation: boot-lamp-off 900ms linear 3150ms both !important;
+}
+html[data-boot='lightsout'] .app-shell > :not(.app-body):not(header):not(.hud-clock):not(.boot),
+html[data-boot='lightsout'] .core-zone {
+  animation: boot-lamp-off 1400ms linear 3900ms both !important;
 }
 
 /* A tube light catching: two flickers, a surge, then steady. */
@@ -98,7 +142,17 @@ html[data-boot='lights'] .core-zone {
   55% { opacity: 1; filter: brightness(2.2); }
   100% { opacity: 1; filter: brightness(1); }
 }
+@keyframes boot-lamp-off {
+  0% { opacity: 1; filter: brightness(1); }
+  16% { opacity: 1; filter: brightness(2.2); }
+  28% { opacity: 0.15; }
+  42% { opacity: 0.8; filter: brightness(1.6); }
+  58% { opacity: 0.08; }
+  70% { opacity: 0.4; filter: brightness(1.2); }
+  100% { opacity: 0; filter: brightness(0.4); }
+}
 @media (prefers-reduced-motion: reduce) {
+  @keyframes boot-lamp-off { from { opacity: 1; } to { opacity: 0; } }
   @keyframes boot-lamp { from { opacity: 0; } to { opacity: 1; } }
 }
 

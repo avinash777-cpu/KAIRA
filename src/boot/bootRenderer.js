@@ -1,7 +1,8 @@
 // KAIRA boot and shutdown scene: a small self-contained WebGL2 renderer with no
 // dependencies. Geometry is generated here; frame(seconds, shuttingDown) draws it.
 export const BOOT_SECONDS = 6.4;
-export const SHUTDOWN_SECONDS = 4.95;
+const INTRO = 3.4; // cinematic approach before the machine comes apart
+export const SHUTDOWN_SECONDS = INTRO + 4.95;
 
 export function createBootRenderer(cv, ov, G_) {
 const PI=Math.PI;let W=1440,H=900,VW=1440,VH=900,K=1;const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
@@ -137,6 +138,7 @@ function xf(g,t,off){ // returns [scale, rotX, rotY, rotZ, pivot, translate]
  if(g.type=='strut'){const k=off?gone(.8+g.i*.05,1.7+g.i*.05):1-back(sg(t,3+g.i*.07,3.8+g.i*.07));c=[0,0,-225];s=1-.62*k;d=[0,0,-k*80];if(off&&k>.99||!off&&t<3)s=0}
  if(g.type=='orbit'){const k=off?gone(.3,1.6):1-out(sg(t,2.6,4));d=[0,g.dy*k,0];ry=g.sp*t+k*4;if(k>.995)s=0}
  return{s,rx,ry,rz,c,d,lit}}
+let IT=1; // 0..1 progress of the shutdown entry
 function pose(t,off){GR.forEach((g,n)=>{const x=xf(g,t,off);
  const cx=Math.cos(x.rx),sx=Math.sin(x.rx),cy=Math.cos(x.ry),sy=Math.sin(x.ry),cz=Math.cos(x.rz),sz=Math.sin(x.rz),k=x.s,o=n*16;
  const m=[cz*cy*k,(cz*sy*sx-sz*cx)*k,(cz*sy*cx+sz*sx)*k,sz*cy*k,(sz*sy*sx+cz*cx)*k,(sz*sy*cx-cz*sx)*k,-sy*k,cy*sx*k,cy*cx*k];
@@ -144,8 +146,10 @@ function pose(t,off){GR.forEach((g,n)=>{const x=xf(g,t,off);
  XF[o+12]=x.lit===true?1:0});
  bind(5,xt);gl.texSubImage2D(3553,0,0,0,4,GR.length,6408,5126,XF);
  const u=off?io(sg(t,0,4)):io(sg(t,0,4.2)),yawA=off?-.29-.75*u:-1.25+.96*u+Math.sin((t-4.2)*.6)*.09*sg(t,4.2,5.5),dist=(off?1480+250*u:1900-420*u)*Math.max(1,1.55/(W/H)),h=off?230+230*u:620-390*u;
- const lk=off?0:sg(t,4,4.7),sh=lk>0&&lk<.6?(1-lk/.6)*7:0;eye=[Math.sin(yawA)*dist+Math.sin(t*91)*sh,h+Math.cos(t*77)*sh,Math.cos(yawA)*dist];VP=mul(persp(.6,W/H,50,9000),look(eye,[0,-45,0]));
- PW=off?(1-sg(t,2.9,3.9))*(t>1&&t<2.6&&rnd(Math.floor(t*18))>.72?.3:1):sg(t,.5,1.8)+(t>4&&t<4.5?(1-sg(t,4,4.5))*1.2:0)}
+ const lk=off?0:sg(t,4,4.7),sh=lk>0&&lk<.6?(1-lk/.6)*7:0;const q=1-io(sg(IT,.05,1));
+ const ya=yawA-1.35*q,di=dist+1500*q,he=h-170*q+60*Math.sin(q*PI);
+ eye=[Math.sin(ya)*di+Math.sin(t*91)*sh,he+Math.cos(t*77)*sh,Math.cos(ya)*di];VP=mul(persp(.6,W/H,50,9000),look(eye,[0,-45,0]));
+ PW=off?sg(IT,.3,.85)*(1-sg(t,2.9,3.9))*(t>1&&t<2.6&&rnd(Math.floor(t*18))>.72?.3:1):sg(t,.5,1.8)+(t>4&&t<4.5?(1-sg(t,4,4.5))*1.2:0)}
 const x2=ov.getContext('2d');
 function txt(s,x,y,u,a,big,rev=1){const gap=big?2.6:2.2,w=s.length*(4+gap)-gap,n=Math.ceil(s.length*rev);if(a<=0||n<1)return;x2.save();x2.globalAlpha=a;x2.translate(x-w*u/2,y-6*u);x2.scale(u,u);x2.lineCap='square';
  const dr=(c,lw,dx=0)=>{x2.strokeStyle=c;x2.lineWidth=lw;[...s].slice(0,n).forEach((ch,i)=>(G_[ch]||'').split('|').filter(Boolean).forEach(q=>{x2.beginPath();q.split(' ').forEach((p,j)=>{const[a,b]=p.split(',').map(Number);x2[j?'lineTo':'moveTo'](a+i*(4+gap)+dx,b+dx)});x2.stroke()}))};
@@ -153,7 +157,7 @@ function txt(s,x,y,u,a,big,rev=1){const gap=big?2.6:2.2,w=s.length*(4+gap)-gap,n
 function P2(p,fill,stroke,lw=1,close=true){x2.beginPath();p.forEach((q,i)=>x2[i?'lineTo':'moveTo'](q[0],q[1]));if(close)x2.closePath();if(fill){x2.fillStyle=fill;x2.fill()}if(stroke){x2.strokeStyle=stroke;x2.lineWidth=lw;x2.stroke()}}
 function slashes(x,y,n){for(let i=0;i<n;i++)P2([[x+i*12,y+11],[x+i*12+8,y],[x+i*12+12,y],[x+i*12+4,y+11]],'#fff')}
 function left(s,x,y,u,a){txt(s,x+(s.length*6.2-2.2)*u/2,y,u,a,false)}
-function widget(i,t,off){const side=i<3?0:1,row=i%3,k=off?1-io(sg(t,.4+i*.12,1.1+i*.12)):out(sg(t,.4+i*.18,1.1+i*.18));if(k<=.01)return;
+function widget(i,t,off){const side=i<3?0:1,row=i%3,k=off?(1-io(sg(t,.4+i*.12,1.1+i*.12)))*out(sg(IT,.5+i*.05,.78+i*.04)):out(sg(t,.4+i*.18,1.1+i*.18));if(k<=.01)return;
  const x=(side?VW-286:30)+(side?1:-1)*(1-k)*340,y=VH/2-188+row*160,w=256;const done=off?t<.5+i*.2:t>2.2+i*.33;x2.save();x2.globalAlpha=k;
  const o=[[x+14,y],[x+w-24,y],[x+w,y+24],[x+w,y+108],[x+w-18,y+126],[x+18,y+126],[x,y+108],[x,y+14]];P2(o,'rgba(0,0,0,.88)','#fff',2);
  P2([[x+18,y+6],[x+w-27,y+6],[x+w-6,y+27],[x+w-6,y+105],[x+w-21,y+120],[x+21,y+120],[x+6,y+105],[x+6,y+17]],null,'rgba(255,255,255,.35)');
@@ -165,17 +169,19 @@ function widget(i,t,off){const side=i<3?0:1,row=i%3,k=off?1-io(sg(t,.4+i*.12,1.1
  for(let n=0;n<26;n++){const h=4+30*Math.abs(Math.sin(n*1.9+i+t*(done?2.5:9)))*(off&&!done?.12:1);x2.fillStyle=done?'#fff':'#8a8a8a';x2.fillRect(x+18+n*8.4,y+86-h,5,h)}
  const f=off?(done?1:.08):sg(t,.9+i*.2,2.2+i*.33);for(let n=0;n<18;n++){x2.fillStyle=n/18<f?'#fff':'rgba(255,255,255,.15)';x2.fillRect(x+18+n*12,y+99,8,9)}
  for(let n=0;n<6;n++){x2.fillStyle='#fff';x2.fillRect(side?x-10:x+w+4,y+34+n*10,6,4)}x2.restore()}
-function hudFrame(t,off){const k=off?1-io(sg(t,2.7,3.7)):out(sg(t,0,1));x2.save();x2.globalAlpha=k;
+function hudFrame(t,off){const k=off?(1-io(sg(t,2.7,3.7)))*out(sg(IT,.35,.7)):out(sg(t,0,1));x2.save();x2.globalAlpha=k;
  for(const[sx,sy]of[[1,1],[-1,1],[1,-1],[-1,-1]]){x2.save();x2.translate(VW/2,VH/2);x2.scale(sx,sy);x2.translate(-VW/2-(1-k)*180,-VH/2-(1-k)*120);
   P2([[20,180],[20,40],[42,18],[400,18],[424,42],[500,42]],null,'#fff',2,false);P2([[32,200],[32,48],[50,30],[390,30],[414,54],[480,54]],null,'rgba(255,255,255,.35)',1,false);
   slashes(54,42,11);P2([[424,18],[492,18],[506,32],[438,32]],'#fff');for(let n=0;n<22;n++){x2.fillStyle='rgba(255,255,255,.7)';x2.fillRect(200+n*7,43,n%4?2:4,9)}x2.restore()}
  const c=VW/2,q=VH-900;P2([[c-258,856+q],[c+258,856+q],[c+276,874+q],[c+258,892+q],[c-258,892+q],[c-276,874+q]],'#000','#fff',2);x2.restore()}
-function frame(t,off){pose(t,off);render();const col=off?io(sg(t,4.1,4.6)):0,c=VW/2;
+function frame(time,off){IT=off?sg(time,0,INTRO):1;const t=off?Math.max(0,time-INTRO):time;pose(t,off);render();const col=off?io(sg(t,4.1,4.6)):0,c=VW/2;
  cv.style.transform=`scale(${1+col*.12},${Math.max(.004,1-col)})`;
  x2.setTransform(K,0,0,K,0,0);x2.clearRect(0,0,VW,VH);x2.save();x2.translate(c,VH/2);x2.scale(1,Math.max(.004,1-col));x2.translate(-c,-VH/2);x2.globalAlpha=1-col;
+ if(IT<1){const g=io(sg(IT,.06,.5)),bar=VH/2*(1-g);x2.fillStyle='#000';x2.fillRect(0,0,VW,bar);x2.fillRect(0,VH-bar,VW,bar);
+  if(g<1){x2.fillStyle=`rgba(255,255,255,${sg(IT,0,.05)*(1-g)})`;const lw=VW*out(sg(IT,0,.12));x2.fillRect(c-lw/2,bar,lw,2);x2.fillRect(c-lw/2,VH-bar-2,lw,2)}}
  hudFrame(t,off);x2.globalAlpha=1;if(col<.5)for(let i=0;i<6;i++)widget(i,t,off);
- const ta=off?1-sg(t,3.2,3.9):sg(t,3.2,3.5);txt('KAIRA',c,92,7.5,ta,true,off?1:sg(t,3.2,4.1));txt(off?'SHUTTING DOWN':(t>4.2?'ONLINE':'AWAKENING'),c,124,2.2,off?ta:sg(t,.5,1),false);
- const pr=off?1-sg(t,.3,3.6):sg(t,.4,4.1),pa=(off?1-sg(t,3.6,4):sg(t,.2,.7));x2.globalAlpha=pa;for(let i=0;i<40;i++){x2.fillStyle=i/40<pr?'#fff':'rgba(255,255,255,.14)';x2.fillRect(c-240+i*12,VH-34,8,6)}x2.globalAlpha=1;x2.restore();
+ const ta=off?(1-sg(t,3.2,3.9))*sg(IT,.55,.75):sg(t,3.2,3.5);txt('KAIRA',c,92,7.5,ta,true,off?sg(IT,.55,.95):sg(t,3.2,4.1));txt(off?'SHUTTING DOWN':(t>4.2?'ONLINE':'AWAKENING'),c,124,2.2,off?ta:sg(t,.5,1),false);
+ const pr=off?1-sg(t,.3,3.6):sg(t,.4,4.1),pa=(off?(1-sg(t,3.6,4))*sg(IT,.6,.85):sg(t,.2,.7));x2.globalAlpha=pa;for(let i=0;i<40;i++){x2.fillStyle=i/40<pr?'#fff':'rgba(255,255,255,.14)';x2.fillRect(c-240+i*12,VH-34,8,6)}x2.globalAlpha=1;x2.restore();
  const lk=off?0:sg(t,4,4.8);if(lk>0&&lk<1){x2.fillStyle=`rgba(255,255,255,${Math.max(0,.3-lk)})`;x2.fillRect(0,0,VW,VH)}
  if(!off&&t<.5){x2.fillStyle=`rgba(0,0,0,${1-t*2})`;x2.fillRect(0,0,VW,VH)}
  if(col>0){const f=sg(t,4.5,4.95),w=VW*.9*(1-f);x2.fillStyle=`rgba(255,255,255,${col*(1-f)})`;x2.fillRect(c-w/2,VH/2-1,w,3)}}

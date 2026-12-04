@@ -186,7 +186,7 @@ function TopBar({ assistant }) {
 
     try {
       const openToken = ++typedOpenToken;
-      if (await handleShutdown(value, typedLang, () => openToken === typedOpenToken)) return;
+      if (await handleShutdown(value, typedLang)) return;
       if (await handleOpenApp(value, typedLang, () => openToken === typedOpenToken)) return;
       await assistant.sendMessage({
         message: value,
@@ -892,7 +892,7 @@ export default function App() {
   // Wire voice session to assistant
   useEffect(() => {
     voiceSession.setWakeInterceptor(() => ttsController.stop());
-    voiceSession.setShutdownHandler(() => { void handleShutdown('kaira shut down', 'en', () => true); });
+    voiceSession.setShutdownHandler(() => { void handleShutdown('kaira shut down', 'en'); });
     let turnToken = 0;
     setVoiceCommandHandler((text, lang) => {
       const myToken = ++turnToken;
@@ -917,7 +917,7 @@ export default function App() {
         if (!completed) voiceSession.notifyResponseError();
       });
       // "Shut down" and "Open <app>" are handled here; anything else goes to the assistant.
-      handleShutdown(text, turnLang, () => myToken === turnToken)
+      handleShutdown(text, turnLang)
         .then((off) => off || handleOpenApp(text, turnLang, () => myToken === turnToken))
         .then((handled) => {
         if (!handled) return askAssistant();

@@ -5,7 +5,17 @@ import { setPowerPhase, usePowerPhase } from './power';
 import './boot.css';
 
 const DARK_MS = 700;
-const LIGHTS_MS = 4600;
+const LIGHTS_MS = 8600;
+const LIGHTS_OUT_MS = 5800;
+const BLACKOUT_MS = 800;
+
+// Timed phases: what each one turns into, and after how long.
+const NEXT = {
+  dark: ['lights', DARK_MS],
+  lights: ['on', LIGHTS_MS],
+  lightsout: ['blackout', LIGHTS_OUT_MS],
+  blackout: ['shutdown', BLACKOUT_MS],
+} as const;
 
 function Scene({ shuttingDown }: { shuttingDown: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -86,11 +96,9 @@ export default function BootScreen() {
   const phase = usePowerPhase();
   useFpsMeter();
   useEffect(() => {
-    if (phase !== 'dark' && phase !== 'lights') return undefined;
-    const timer = setTimeout(
-      () => setPowerPhase(phase === 'dark' ? 'lights' : 'on'),
-      phase === 'dark' ? DARK_MS : LIGHTS_MS,
-    );
+    if (!(phase in NEXT)) return undefined;
+    const [next, ms] = NEXT[phase as keyof typeof NEXT];
+    const timer = setTimeout(() => setPowerPhase(next), ms);
     return () => clearTimeout(timer);
   }, [phase]);
 

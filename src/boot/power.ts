@@ -3,10 +3,10 @@ import { ttsController } from '../voice2/tts';
 import { parseShutdown } from './parseShutdown';
 
 /**
- * boot -> dark -> lights -> on, then shutdown -> off.
+ * boot -> dark -> lights -> on, then lightsout -> blackout -> shutdown -> off.
  * The phase is mirrored to <html data-boot> so CSS can switch the dashboard on.
  */
-export type PowerPhase = 'boot' | 'dark' | 'lights' | 'on' | 'shutdown' | 'off';
+export type PowerPhase = 'boot' | 'dark' | 'lights' | 'on' | 'lightsout' | 'blackout' | 'shutdown' | 'off';
 
 const canAnimate = (): boolean =>
   typeof window !== 'undefined' &&
@@ -37,16 +37,17 @@ export function usePowerPhase(): PowerPhase {
 
 const SAY = { en: 'Shutting down. Goodbye.', hi: 'बंद हो रही हूँ। अलविदा।', te: 'షట్ డౌన్ అవుతున్నాను. బై.' } as const;
 
-/** Handles "shut down". Closes only the KAIRA screen; the servers keep running. */
-export async function handleShutdown(
-  text: string,
-  lang: keyof typeof SAY,
-  isCurrent: () => boolean,
-): Promise<boolean> {
+/**
+ * Handles "shut down". Closes only the KAIRA screen; the servers keep running.
+ * The lights start going out at once: waiting for the goodbye to finish let any
+ * room noise count as an interruption and cancel the shutdown.
+ */
+export async function handleShutdown(text: string, lang: keyof typeof SAY): Promise<boolean> {
   if (!parseShutdown(text)) return false;
-  if (phase === 'shutdown' || phase === 'off') return true;
+  if (phase !== 'on' && phase !== 'lights') return true;
+  console.log('[KAIRA power] shutting down');
+  setPowerPhase(canAnimate() ? 'lightsout' : 'off');
   ttsController.feed(SAY[lang], lang);
   await ttsController.finish();
-  if (isCurrent()) setPowerPhase(canAnimate() ? 'shutdown' : 'off');
   return true;
 }
