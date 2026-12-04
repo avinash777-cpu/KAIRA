@@ -43,6 +43,8 @@ import { createAssistantService } from "./services/assistant";
 import { detectLanguage } from "./shared/language";
 import { ttsController, useTts } from "./voice2/tts";
 import { handleOpenApp } from "./apps/appLaunch";
+import BootScreen from "./boot/BootScreen";
+import { handleShutdown } from "./boot/power";
 import AppLaunchPopup from "./apps/AppLaunchPopup";
 import { voiceSession, setVoiceCommandHandler } from "./voice2/session";
 import { startVoiceBootstrap } from "./voice2/session/voiceBootstrap";
@@ -184,6 +186,7 @@ function TopBar({ assistant }) {
 
     try {
       const openToken = ++typedOpenToken;
+      if (await handleShutdown(value, typedLang, () => openToken === typedOpenToken)) return;
       if (await handleOpenApp(value, typedLang, () => openToken === typedOpenToken)) return;
       await assistant.sendMessage({
         message: value,
@@ -912,8 +915,10 @@ export default function App() {
         if (myToken !== turnToken) return;
         if (!completed) voiceSession.notifyResponseError();
       });
-      // "Open <app>" is handled here; anything else goes to the assistant.
-      handleOpenApp(text, turnLang, () => myToken === turnToken).then((handled) => {
+      // "Shut down" and "Open <app>" are handled here; anything else goes to the assistant.
+      handleShutdown(text, turnLang, () => myToken === turnToken)
+        .then((off) => off || handleOpenApp(text, turnLang, () => myToken === turnToken))
+        .then((handled) => {
         if (!handled) return askAssistant();
         if (myToken === turnToken) voiceSession.notifyResponseComplete();
         return undefined;
@@ -1057,6 +1062,7 @@ export default function App() {
       <Starfield />
       <TopBar assistant={assistant} />
       <AppLaunchPopup />
+      <BootScreen />
       <CommandPalette />
       {debugOpen && <CoreStateSelector />}
       <VoiceDebugPanel />
