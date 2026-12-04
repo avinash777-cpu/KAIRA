@@ -169,7 +169,7 @@ function checkWakeMatch(text: string, isPartial = false, confidence: number | nu
   if (SHUTDOWN_PHRASES.includes(normalizeText(text))) {
     // Wait for the final result, so a half-heard phrase never shuts KAIRA down.
     if (isPartial) return;
-    if ((confidence ?? 0) >= SHUTDOWN_MIN_CONFIDENCE && !singletonOptions?.isWakeBlocked?.()) {
+    if ((confidence ?? 0) >= SHUTDOWN_MIN_CONFIDENCE) {
       lastWakeTime = Date.now();
       singletonOptions?.onShutdown?.();
       return;

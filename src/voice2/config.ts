@@ -55,6 +55,9 @@ export const NOISE_FLOOR_FACTOR = 3;
 export const MIN_SPEECH_RMS = 0.015;
 export const BARGE_IN_MIN_MS = 350;
 export const BARGE_IN_FACTOR = 5;
+/** Broadband (Float32) RMS a frame must also reach; room noise stays below it. */
+export const GATE_ABS_RMS = 0.01;
+export const BARGE_IN_ABS_RMS = 0.02;
 
 // ─── Listening globe visual envelope (globe only; capture is unaffected) ───
 // The Core needs ~1.2 s to finish opening, so hold the listening look at least

@@ -178,9 +178,11 @@ export class VoiceController {
 
   /** "Kaira shut down" said in one breath is acted on without a second capture. */
   private handleShutdownPhrase(): void {
-    if (this.isSpeechBlocked() || VoskWakeWord.isSettling()) return;
+    const followUp = this.snapshot.state === VOICE_STATES.FOLLOW_UP;
+    if ((!followUp && this.isSpeechBlocked()) || VoskWakeWord.isSettling()) return;
     console.log('[KAIRA voice] Shutdown phrase matched');
     this.wakeInterceptor?.();
+    if (followUp) this.transition(VOICE_STATES.SLEEPING, 'shutdown');
     this.shutdownHandler?.();
   }
 
@@ -347,11 +349,9 @@ export class VoiceController {
     if (!passed) {
       console.log(`[KAIRA voice] ${note}`);
       this.setError("Didn't hear anything");
-      if (this.captureOrigin === 'follow_up' || this.captureOrigin === 'barge_in') {
-        this.transition(VOICE_STATES.FOLLOW_UP, 'capture-empty-rearm');
-      } else {
-        this.transition(VOICE_STATES.SLEEPING, 'capture-empty');
-      }
+      // Re-arming here restarted the follow-up window every time, so noise could
+      // loop forever and keep the wake word blocked.
+      this.transition(VOICE_STATES.SLEEPING, 'capture-empty');
       return;
     }
 
@@ -498,11 +498,7 @@ export class VoiceController {
 
   private handleEmptyTranscript(): void {
     this.setError("Didn't catch that");
-    if (this.captureOrigin === 'follow_up' || this.captureOrigin === 'barge_in') {
-      this.transition(VOICE_STATES.FOLLOW_UP, 'empty-transcript-rearm');
-    } else {
-      this.transition(VOICE_STATES.SLEEPING, 'empty-transcript');
-    }
+    this.transition(VOICE_STATES.SLEEPING, 'empty-transcript');
   }
 
   // ─── Reply completion ───
@@ -669,7 +665,8 @@ export class VoiceController {
   private startBargeInMonitor(): void {
     if (this.bargeInGateUnsub) return;
     this.bargeInGateUnsub = speechGate.subscribe((isOpen) => {
-      if (!isOpen) return;
+      // Never throw away a question that is still being transcribed.
+      if (!isOpen || this.sttInFlight > 0) return;
       const state = this.snapshot.state;
       if (state !== VOICE_STATES.PROCESSING && state !== VOICE_STATES.ANSWERING) return;
       this.handleBargeIn();
@@ -732,7 +729,8 @@ export class VoiceController {
       this.handleStopCommand('hard');
       return;
     }
-    if (this.isNameToken(text)) this.handleBargeIn();
+    // The name interrupts speech only; before that it is left over from the wake.
+    if (state === VOICE_STATES.ANSWERING && this.isNameToken(text)) this.handleBargeIn();
   }
 
   // ─── Phrase helpers ───

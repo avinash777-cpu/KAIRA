@@ -6,6 +6,8 @@ import {
   MIN_SPEECH_RMS,
   BARGE_IN_MIN_MS,
   BARGE_IN_FACTOR,
+  GATE_ABS_RMS,
+  BARGE_IN_ABS_RMS,
 } from '../config';
 
 /**
@@ -131,7 +133,9 @@ export class SpeechGate {
     const minMs = mode === 'barge-in' ? BARGE_IN_MIN_MS : SPEECH_MIN_MS;
 
     const threshold = Math.max(this.state.noiseFloor * factor, minRms);
-    const isSpeech = level > threshold;
+    // The band level is decibel-scaled, so faint noise alone can pass it.
+    const absRms = mode === 'barge-in' ? BARGE_IN_ABS_RMS : GATE_ABS_RMS;
+    const isSpeech = level > threshold && broadbandRms > absRms;
 
     if (!this.state.isOpen) {
       if (isSpeech) {
