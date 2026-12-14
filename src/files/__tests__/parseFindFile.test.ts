@@ -24,8 +24,8 @@ describe('parseFindFile', () => {
 describe('parseResultCommand', () => {
   it.each([
     ['open it', 1, false], ['Open the first one', 1, false], ['open number two', 2, false],
-    ['open the 3rd', 3, false], ['open 4', 4, false], ['show it in finder', 1, true], ['reveal the second one', 2, true],
+    ['open the 3rd', 3, false], ['open 4', 4, false], ['show it in finder', 1, true], ['second', 2, false], ['the third one', 3, false], ['number 2', 2, false], ['2', 2, false], ['reveal the second one', 2, true],
   ])('%s', (text, index, reveal) => expect(parseResultCommand(text)).toEqual({ index, reveal }));
 
-  it.each(['open spotify', 'open the door', 'what is this', 'open 9'])('ignores %s', (text) => expect(parseResultCommand(text)).toBeNull());
+  it.each(['open spotify', 'open the door', 'what is this', 'open 9', 'it', 'one', 'avinash resume'])('ignores %s', (text) => expect(parseResultCommand(text)).toBeNull());
 });

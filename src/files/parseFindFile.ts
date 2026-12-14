@@ -65,9 +65,11 @@ export interface ResultCommand {
 /** "Open it", "open the second one", "show number 3 in Finder". */
 export function parseResultCommand(text: string): ResultCommand | null {
   const t = text.trim().toLowerCase().replace(/[.!?।,]+$/u, '').replace(FILLER, '').replace(POLITE, '').trim();
-  const m = /^(open|show|reveal)\s+(?:the\s+)?(?:(?:number|no\.?|result)\s*)?(it|that|this|first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|one|two|three|four|five|[1-8])(?:\s+(?:one|file|result))?(\s+in\s+finder)?$/.exec(t);
+  const m = /^(open|show|reveal|select|choose|pick|number|no\.?)?\s*(?:the\s+)?(?:(?:number|no\.?|result)\s*)?(it|that|this|first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|one|two|three|four|five|[1-8])(?:\s+(?:one|file|result))?(\s+in\s+finder)?$/.exec(t);
   if (!m) return null;
   const index = ORDINALS[m[2]] ?? Number(m[2]);
   if (!index) return null;
+  // Without a verb only a clear number or position counts: "it", "this" or "one" alone is just talk.
+  if (!m[1] && /^(?:it|that|this|one)$/.test(m[2])) return null;
   return { index, reveal: m[1] === 'reveal' || Boolean(m[3]) };
 }

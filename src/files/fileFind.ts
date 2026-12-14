@@ -53,8 +53,8 @@ export function useFileFind(): FileFindSnapshot {
 const SAY = {
   en: {
     none: (q: string) => `I couldn't find any file called ${q}.`,
-    one: (n: string) => `I found ${n}. Say open it.`,
-    many: (c: number, q: string) => `I found ${c} files for ${q}. Say open first, or open number two.`,
+    one: (n: string) => `I found one file, ${n}. Should I open it? Say open it.`,
+    many: (c: number, q: string) => `I found ${c} files with ${q} in the name. Which one do you want me to open? Say the number.`,
     opening: (n: string) => `Opening ${n}.`,
     revealed: (n: string) => `Showing ${n} in Finder.`,
     failed: (n: string) => `I couldn't open ${n}.`,
@@ -63,7 +63,7 @@ const SAY = {
   hi: {
     none: (q: string) => `मुझे ${q} नाम की कोई फ़ाइल नहीं मिली।`,
     one: (n: string) => `मुझे ${n} मिली। खोलने के लिए कहिए, इसे खोलो।`,
-    many: (c: number, q: string) => `${q} के लिए ${c} फ़ाइलें मिलीं। कहिए, पहली खोलो, या दूसरी खोलो।`,
+    many: (c: number, q: string) => `नाम में ${q} वाली ${c} फ़ाइलें मिलीं। कौन सी खोलूँ? नंबर बताइए।`,
     opening: (n: string) => `${n} खोल रही हूँ।`,
     revealed: (n: string) => `${n} को फ़ाइंडर में दिखा रही हूँ।`,
     failed: (n: string) => `मैं ${n} नहीं खोल पाई।`,
@@ -72,7 +72,7 @@ const SAY = {
   te: {
     none: (q: string) => `${q} అనే ఫైల్ దొరకలేదు.`,
     one: (n: string) => `${n} దొరికింది. ఓపెన్ ఇట్ అని చెప్పండి.`,
-    many: (c: number, q: string) => `${q} కోసం ${c} ఫైల్స్ దొరికాయి. ఫస్ట్ ఓపెన్ అని చెప్పండి.`,
+    many: (c: number, q: string) => `పేరులో ${q} ఉన్న ${c} ఫైల్స్ దొరికాయి. ఏది ఓపెన్ చేయాలి? నంబర్ చెప్పండి.`,
     opening: (n: string) => `${n} ఓపెన్ చేస్తున్నాను.`,
     revealed: (n: string) => `${n} ను ఫైండర్‌లో చూపిస్తున్నాను.`,
     failed: (n: string) => `${n} ఓపెన్ చేయలేకపోయాను.`,
@@ -91,6 +91,16 @@ async function speak(text: string, lang: Lang): Promise<void> {
 export async function handleFindFile(text: string, lang: Lang, isCurrent: () => boolean): Promise<boolean> {
   const query = parseFindFile(text);
   if (!query) return false;
+  await searchFiles(query, lang, isCurrent, true);
+  return true;
+}
+
+/**
+ * Looks for files with `query` in the name and shows them. With `reportNone`
+ * false it stays silent when nothing matches, so the caller can say it instead.
+ * Returns true when it handled the request.
+ */
+export async function searchFiles(query: string, lang: Lang, isCurrent: () => boolean, reportNone = false): Promise<boolean> {
 
   let files: FoundFile[] = [];
   let unsupported = false;
@@ -104,9 +114,10 @@ export async function handleFindFile(text: string, lang: Lang, isCurrent: () => 
   if (!isCurrent()) return true;
 
   if (unsupported) {
-    await speak(SAY[lang].unsupported, lang);
-    return true;
+    if (reportNone) await speak(SAY[lang].unsupported, lang);
+    return reportNone;
   }
+  if (files.length === 0 && !reportNone) return false;
   if (files.length === 0) {
     set({ visible: true, query, files: [], opening: -1 });
     hideLater(3500);
@@ -119,10 +130,21 @@ export async function handleFindFile(text: string, lang: Lang, isCurrent: () => 
   return true;
 }
 
+/** "Avinash resume" picks the one listed file whose name has all those words. */
+function pickByName(text: string): { index: number; reveal: boolean } | null {
+  const words = text.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').split(/\s+/)
+    .filter((w) => w && !['open', 'the', 'file', 'please', 'kaira', 'show', 'one', 'a', 'my', 'it'].includes(w));
+  if (words.length === 0 || words.length > 5) return null;
+  const hits = snapshot.files
+    .map((f, i) => ({ i, name: f.name.toLowerCase() }))
+    .filter((f) => words.every((w) => f.name.includes(w)));
+  return hits.length === 1 ? { index: hits[0].i + 1, reveal: false } : null;
+}
+
 /** Handles "open it" / "open the second one" while results are on screen. */
 export async function handleResultCommand(text: string, lang: Lang, isCurrent: () => boolean): Promise<boolean> {
   if (!snapshot.visible || snapshot.files.length === 0) return false;
-  const cmd = parseResultCommand(text);
+  const cmd = parseResultCommand(text) ?? pickByName(text);
   if (!cmd) return false;
   const file = snapshot.files[cmd.index - 1];
   if (!file) return false;

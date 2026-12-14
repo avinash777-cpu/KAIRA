@@ -16,14 +16,22 @@ function size(bytes: number): string {
   return `${(bytes / 1_048_576).toFixed(1)} MB`;
 }
 
+function kind(name: string, folder: boolean): string {
+  if (folder) return 'DIR';
+  const ext = /\.([A-Za-z0-9]{1,5})$/.exec(name)?.[1];
+  return ext ? ext.toUpperCase() : 'FILE';
+}
+
 /** Monochrome "file search" panel: numbered results, spoken commands open them. */
 export default function FileFindPanel() {
   const { visible, query, files, opening } = useFileFind();
   if (!visible) return null;
   return (
     <aside className="ff" role="status" aria-live="polite">
+      <span className="ff__scan" aria-hidden="true" />
       <header className="ff__head">
         <span className="ff__tab">FILE SEARCH</span>
+        <span className="ff__count">{String(files.length).padStart(2, '0')} MATCH{files.length === 1 ? '' : 'ES'}</span>
         <span className="ff__query">{query}</span>
         <button type="button" className="ff__close" onClick={dismissFileFind} aria-label="Close">×</button>
       </header>
@@ -34,16 +42,18 @@ export default function FileFindPanel() {
           {files.map((f, i) => (
             <li key={f.path} className={`ff__row${opening === i ? ' ff__row--open' : ''}`}>
               <span className="ff__no">{i + 1}</span>
+              <span className="ff__badge">{kind(f.name, f.folder)}</span>
               <span className="ff__main">
                 <span className="ff__name">{f.folder ? '▸ ' : ''}{f.name}</span>
                 <span className="ff__dir">{f.dir}</span>
               </span>
+              {opening === i && <span className="ff__bar" aria-hidden="true" />}
               <span className="ff__meta">{f.folder ? 'FOLDER' : size(f.size)} · {ago(f.modified)}</span>
             </li>
           ))}
         </ol>
       )}
-      {files.length > 0 && <footer className="ff__hint">SAY “OPEN FIRST” · “OPEN NUMBER 2” · “SHOW IT IN FINDER”</footer>}
+      {files.length > 0 && <footer className="ff__hint">WHICH ONE? SAY THE NUMBER · OR THE NAME · “SHOW IT IN FINDER”</footer>}
     </aside>
   );
 }

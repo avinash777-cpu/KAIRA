@@ -43,7 +43,7 @@ import { createAssistantService } from "./services/assistant";
 import { detectLanguage } from "./shared/language";
 import { ttsController, useTts } from "./voice2/tts";
 import { handleOpenApp } from "./apps/appLaunch";
-import { handleFindFile, handleResultCommand } from "./files/fileFind";
+import { handleFindFile, handleResultCommand, searchFiles } from "./files/fileFind";
 import FileFindPanel from "./files/FileFindPanel";
 import BootScreen from "./boot/BootScreen";
 import { handleShutdown } from "./boot/power";
@@ -192,7 +192,7 @@ function TopBar({ assistant }) {
       const current = () => openToken === typedOpenToken;
       if (await handleResultCommand(value, typedLang, current)) return;
       if (await handleFindFile(value, typedLang, current)) return;
-      if (await handleOpenApp(value, typedLang, current)) return;
+      if (await handleOpenApp(value, typedLang, current, (q) => searchFiles(q, typedLang, current))) return;
       await assistant.sendMessage({
         message: value,
         language: typedLang,
@@ -928,7 +928,7 @@ export default function App() {
           const current = () => myToken === turnToken;
           return (await handleResultCommand(text, turnLang, current))
             || (await handleFindFile(text, turnLang, current))
-            || handleOpenApp(text, turnLang, current);
+            || handleOpenApp(text, turnLang, current, (q) => searchFiles(q, turnLang, current));
         })
         .then((handled) => {
         if (!handled) return askAssistant();
