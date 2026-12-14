@@ -1,0 +1,42 @@
+.ff {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  width: min(680px, 92vw);
+  z-index: 40;
+  padding: 10px 14px 12px;
+  color: #fff;
+  background: rgba(6, 6, 6, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(255, 255, 255, 0.35), 0 24px 60px rgba(0, 0, 0, 0.7);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  font-family: "Share Tech Mono", ui-monospace, monospace;
+  animation: ff-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes ff-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+.ff__head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.ff__tab {
+  background: #fff; color: #000; padding: 2px 10px; font-size: 11px; letter-spacing: 0.22em; font-weight: 700;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 100%, 0 100%);
+}
+.ff__query { flex: 1; font-size: 12px; letter-spacing: 0.12em; opacity: 0.7; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ff__close { background: none; border: 0; color: #fff; font-size: 20px; line-height: 1; cursor: pointer; opacity: 0.7; }
+.ff__close:hover { opacity: 1; }
+.ff__list { list-style: none; margin: 0; padding: 0; }
+.ff__row {
+  display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center;
+  padding: 7px 8px; border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.ff__row--open { background: #fff; color: #000; }
+.ff__no { font-size: 13px; border: 1px solid currentColor; text-align: center; line-height: 20px; height: 20px; }
+.ff__main { display: flex; flex-direction: column; min-width: 0; }
+.ff__name { font-size: 14px; letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ff__dir { font-size: 10px; letter-spacing: 0.08em; opacity: 0.55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ff__meta { font-size: 10px; letter-spacing: 0.1em; opacity: 0.7; white-space: nowrap; }
+.ff__empty { margin: 6px 0 2px; font-size: 12px; letter-spacing: 0.2em; opacity: 0.7; }
+.ff__hint { margin-top: 8px; font-size: 9px; letter-spacing: 0.18em; opacity: 0.5; }
+@media (prefers-reduced-motion: reduce) { .ff { animation: none; } }

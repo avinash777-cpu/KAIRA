@@ -43,6 +43,8 @@ import { createAssistantService } from "./services/assistant";
 import { detectLanguage } from "./shared/language";
 import { ttsController, useTts } from "./voice2/tts";
 import { handleOpenApp } from "./apps/appLaunch";
+import { handleFindFile, handleResultCommand } from "./files/fileFind";
+import FileFindPanel from "./files/FileFindPanel";
 import BootScreen from "./boot/BootScreen";
 import { handleShutdown } from "./boot/power";
 import AppLaunchPopup from "./apps/AppLaunchPopup";
@@ -187,7 +189,10 @@ function TopBar({ assistant }) {
     try {
       const openToken = ++typedOpenToken;
       if (await handleShutdown(value, typedLang)) return;
-      if (await handleOpenApp(value, typedLang, () => openToken === typedOpenToken)) return;
+      const current = () => openToken === typedOpenToken;
+      if (await handleResultCommand(value, typedLang, current)) return;
+      if (await handleFindFile(value, typedLang, current)) return;
+      if (await handleOpenApp(value, typedLang, current)) return;
       await assistant.sendMessage({
         message: value,
         language: typedLang,
@@ -918,7 +923,13 @@ export default function App() {
       });
       // "Shut down" and "Open <app>" are handled here; anything else goes to the assistant.
       handleShutdown(text, turnLang)
-        .then((off) => off || handleOpenApp(text, turnLang, () => myToken === turnToken))
+        .then(async (off) => {
+          if (off) return true;
+          const current = () => myToken === turnToken;
+          return (await handleResultCommand(text, turnLang, current))
+            || (await handleFindFile(text, turnLang, current))
+            || handleOpenApp(text, turnLang, current);
+        })
         .then((handled) => {
         if (!handled) return askAssistant();
         if (myToken === turnToken) voiceSession.notifyResponseComplete();
@@ -1064,6 +1075,7 @@ export default function App() {
       <Starfield />
       <TopBar assistant={assistant} />
       <AppLaunchPopup />
+      <FileFindPanel />
       <BootScreen />
       <CommandPalette />
       {debugOpen && <CoreStateSelector />}

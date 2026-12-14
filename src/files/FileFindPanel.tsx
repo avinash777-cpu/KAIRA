@@ -1,0 +1,49 @@
+import { dismissFileFind, useFileFind } from './fileFind';
+import './fileFind.css';
+
+function ago(ms: number): string {
+  const days = Math.floor((Date.now() - ms) / 86_400_000);
+  if (days <= 0) return 'TODAY';
+  if (days === 1) return 'YESTERDAY';
+  if (days < 30) return `${days}D AGO`;
+  if (days < 365) return `${Math.floor(days / 30)}MO AGO`;
+  return `${Math.floor(days / 365)}Y AGO`;
+}
+
+function size(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1_048_576) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1_048_576).toFixed(1)} MB`;
+}
+
+/** Monochrome "file search" panel: numbered results, spoken commands open them. */
+export default function FileFindPanel() {
+  const { visible, query, files, opening } = useFileFind();
+  if (!visible) return null;
+  return (
+    <aside className="ff" role="status" aria-live="polite">
+      <header className="ff__head">
+        <span className="ff__tab">FILE SEARCH</span>
+        <span className="ff__query">{query}</span>
+        <button type="button" className="ff__close" onClick={dismissFileFind} aria-label="Close">×</button>
+      </header>
+      {files.length === 0 ? (
+        <p className="ff__empty">NO MATCHING FILES</p>
+      ) : (
+        <ol className="ff__list">
+          {files.map((f, i) => (
+            <li key={f.path} className={`ff__row${opening === i ? ' ff__row--open' : ''}`}>
+              <span className="ff__no">{i + 1}</span>
+              <span className="ff__main">
+                <span className="ff__name">{f.folder ? '▸ ' : ''}{f.name}</span>
+                <span className="ff__dir">{f.dir}</span>
+              </span>
+              <span className="ff__meta">{f.folder ? 'FOLDER' : size(f.size)} · {ago(f.modified)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {files.length > 0 && <footer className="ff__hint">SAY “OPEN FIRST” · “OPEN NUMBER 2” · “SHOW IT IN FINDER”</footer>}
+    </aside>
+  );
+}

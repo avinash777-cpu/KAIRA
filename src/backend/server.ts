@@ -32,6 +32,7 @@ import { SttService, SttNotConfiguredError, SttProviderError, SttTimeoutError, S
 import type { SttResult } from './sttService';
 import { handleHud } from './hud-backend.mjs';
 import { AppLauncher } from './appLauncher';
+import { FileFinder } from './fileFinder';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -138,6 +139,7 @@ export interface BackendServerOptions {
   ttsRateLimiter?: TtsRateLimiter;
   sttRateLimiter?: TtsRateLimiter;
   apps?: AppLauncher;
+  files?: FileFinder;
   stt?: SttService;
 }
 
@@ -152,6 +154,7 @@ export function createBackendServer(
   const sttRateLimiter = options.sttRateLimiter ?? new TtsRateLimiter(30, 60_000);
   const stt = options.stt ?? new SttService();
   const apps = options.apps ?? new AppLauncher();
+  const files = options.files ?? new FileFinder();
 
   return createServer(async (req, res) => {
     if (handleHud(req, res)) return;
@@ -183,6 +186,41 @@ export function createBackendServer(
         service: 'holographic-response-backend',
         tts: { available: true },
       });
+      return;
+    }
+
+    // Files: Spotlight search and open. Only KAIRA's own page may call these.
+    if (path === '/v1/files/find' || path === '/v1/files/open') {
+      const origin = req.headers.origin;
+      if (origin && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        sendJson(res, 403, { error: { code: 'forbidden_origin' } });
+        return;
+      }
+      if (!files.supported) {
+        sendJson(res, 501, { error: { code: 'files_unsupported' } });
+        return;
+      }
+      try {
+        if (path === '/v1/files/find' && method === 'GET') {
+          const limit = Number(url.searchParams.get('limit')) || 5;
+          sendJson(res, 200, { files: await files.find(url.searchParams.get('q') ?? '', limit) });
+          return;
+        }
+        if (path === '/v1/files/open' && method === 'POST') {
+          const body = await jsonBody(req) as { path?: unknown; reveal?: unknown };
+          const how = typeof body?.path === 'string' ? await files.open(body.path, body.reveal === true) : null;
+          if (!how) {
+            sendJson(res, 404, { error: { code: 'file_not_found' } });
+            return;
+          }
+          sendJson(res, 200, { ok: true, how });
+          return;
+        }
+      } catch {
+        sendJson(res, 502, { error: { code: 'file_search_failed' } });
+        return;
+      }
+      sendJson(res, 405, { error: { code: 'method_not_allowed' } });
       return;
     }
 
