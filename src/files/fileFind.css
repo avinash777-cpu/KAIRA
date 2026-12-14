@@ -1,60 +1,72 @@
-/* File vault: a tilted deck of 3D file folders, deliberately unlike the app launch box. */
-.ff {
-  position: fixed; left: 50%; bottom: 80px; z-index: 40;
-  width: min(640px, 92vw); transform: translateX(-50%);
-  perspective: 1400px; color: #fff;
-  font-family: "Share Tech Mono", ui-monospace, monospace;
-}
-.ff__deck {
-  position: relative; padding: 14px 18px 12px;
-  background:
-    repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 4px),
-    linear-gradient(180deg, #171717, #050505);
-  border: 1px solid #8a8a8a; border-radius: 4px 26px 4px 26px;
-  box-shadow:
-    inset 0 1px 0 #fff, inset 0 0 0 4px #000, inset 0 0 0 5px #3a3a3a,
-    0 3px 0 #6d6d6d, 0 6px 0 #454545, 0 9px 0 #2a2a2a, 0 12px 0 #161616,
-    0 34px 50px rgba(0,0,0,0.85), 0 0 26px rgba(255,255,255,0.18);
-  transform: rotateX(7deg); transform-origin: 50% 100%;
-  animation: ff-rise 560ms cubic-bezier(0.2, 0.9, 0.2, 1.1) both;
-}
-@keyframes ff-rise { from { opacity: 0; transform: rotateX(70deg) translateY(60px); } to { opacity: 1; transform: rotateX(7deg); } }
+/* Orbital file selector. Only transform, opacity and stroke offset animate, so it stays smooth. */
+.ff { position: fixed; inset: 0; z-index: 2000; pointer-events: none; font-family: "Share Tech Mono", ui-monospace, monospace; }
+.ff-shade { position: absolute; inset: 0; animation: ff-fade 420ms ease-out both; }
+.ff-stage { position: absolute; overflow: visible; }
+.ff-stage text { letter-spacing: 1.5px; }
+.ff-stage .ff-display { font-family: Orbitron, sans-serif; font-weight: 700; }
+.ff-light { fill: #fff; }
+.ff-dark { fill: #000; }
+.ff-dim { opacity: 0.65; }
+.ff-fill, .ff-comb { fill: #fff; }
+.ff-comb { opacity: 0.9; }
+.ff-ink { fill: #000; }
+.ff-frame { fill: rgba(4, 4, 4, 0.96); stroke: #fff; stroke-width: 2.6; }
+.ff-frame--fine { fill: none; stroke-width: 1.5; }
+.ff-halo { fill: none; stroke: #fff; stroke-width: 8; opacity: 0.14; }
+.ff-plate { fill: none; stroke: #fff; stroke-width: 1; }
+.ff-thin { fill: none; stroke: #fff; stroke-width: 0.8; opacity: 0.6; }
+.ff-panel { fill: #0b0b0b; stroke: #fff; stroke-width: 0.8; }
+.ff-panel--on { fill: #e6e6e6; stroke-width: 1.6; }
+.ff-box { fill: #000; stroke: #fff; stroke-width: 1; }
+.ff-doc { fill: #000; stroke: #fff; stroke-width: 1.4; }
+.ff-socket { fill: #000; stroke: #fff; stroke-width: 2; }
+.ff-dot { fill: #000; stroke: #fff; stroke-width: 1.4; }
+.ff-dot--on { fill: #fff; }
+.ff-tick { fill: none; stroke: #fff; stroke-width: 1; opacity: 0.75; }
+.ff-arc { fill: none; stroke: #fff; stroke-width: 3; }
+.ff-node { fill: #000; stroke: #fff; stroke-width: 1.6; }
+.ff-node--on { fill: #fff; }
 
-.ff__head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
-.ff__core { position: relative; flex: none; width: 54px; height: 54px; display: grid; place-items: center; perspective: 300px; }
-.ff__core i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; border-top-color: #fff; border-bottom-color: #777; animation: ff-spin 2.6s linear infinite; }
-.ff__core i:nth-child(2) { inset: 6px; border-top-color: #aaa; animation-direction: reverse; animation-duration: 1.8s; }
-.ff__core i:nth-child(3) { inset: -4px; border: 1px dashed rgba(255,255,255,0.35); animation-duration: 9s; }
-.ff__core b { font-size: 18px; text-shadow: 1px 1px 0 #777, 2px 2px 0 #444, 0 0 10px #fff; }
+.ff-rail { fill: none; stroke: #fff; stroke-width: 1.6; stroke-dasharray: 1; animation: ff-draw 420ms ease-out both; }
+.ff-rail--thin { stroke-width: 0.7; opacity: 0.4; }
+.ff-wire--on .ff-rail { stroke-width: 2.8; }
+.ff-wire--on .ff-rail--thin { stroke-width: 1; }
+.ff-pulse { fill: none; stroke: #fff; stroke-width: 5; stroke-dasharray: 0.012 0.018 0.012 0.958; animation: ff-pulse 2.2s linear 700ms infinite backwards; opacity: 0.9; }
+
+.ff-card { animation: ff-card-in 560ms cubic-bezier(0.18, 0.9, 0.22, 1.12) both; }
+.ff--opening .ff-card:not(.ff-card--on) { opacity: 0.3; transition: opacity 260ms; }
+.ff--opening .ff-wire:not(.ff-wire--on) { opacity: 0.25; transition: opacity 260ms; }
+.ff--opening .ff-wire--on .ff-pulse { animation: ff-pulse 700ms linear infinite; }
+.ff--opening .ff-card--on .ff-halo { animation: ff-flash 420ms ease-in-out infinite alternate; }
+
+.ff-ring { transform-origin: 735px 420px; animation: ff-ring-in 620ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.ff-spin { transform-origin: 735px 420px; animation: ff-spin 40s linear infinite; }
+.ff-tag { animation: ff-tag-in 420ms ease-out 420ms both; }
+.ff-tag--top { --from: 24px; }
+.ff-tag--bottom { --from: -24px; }
+
+/* Closing: cards dive back into the Core, wires retract, the ring collapses. */
+.ff--closing .ff-card { animation: ff-card-out 520ms cubic-bezier(0.55, 0, 0.8, 0.25) both !important; }
+.ff--closing .ff-rail { animation: ff-retract 420ms ease-in 120ms both !important; }
+.ff--closing .ff-pulse, .ff--closing .ff-wire circle, .ff--closing .ff-wire .ff-node, .ff--closing .ff-tag { animation: ff-out 300ms ease-in both; }
+.ff--closing .ff-ring { animation: ff-ring-out 480ms ease-in 320ms both; }
+.ff--closing .ff-shade { animation: ff-out 380ms ease-in 420ms both; }
+
+@keyframes ff-fade { from { opacity: 0; } }
+@keyframes ff-out { to { opacity: 0; } }
+@keyframes ff-draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ff-retract { from { stroke-dashoffset: 0; } 99% { opacity: 1; } to { stroke-dashoffset: 1; opacity: 0; } }
+@keyframes ff-pulse { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ff-card-in { from { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.12); } 40% { opacity: 1; } }
+@keyframes ff-card-out { 25% { opacity: 1; transform: scale(1.06); } to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.08); } }
+@keyframes ff-ring-in { from { opacity: 0; transform: rotate(-120deg) scale(1.5); } }
+@keyframes ff-ring-out { to { opacity: 0; transform: rotate(120deg) scale(0.4); } }
 @keyframes ff-spin { to { transform: rotate(360deg); } }
+@keyframes ff-tag-in { from { opacity: 0; transform: translateY(var(--from)); } }
+@keyframes ff-flash { from { opacity: 0.1; } to { opacity: 0.6; } }
 
-.ff__title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.ff__tab { align-self: flex-start; background: linear-gradient(180deg, #fff, #bdbdbd); color: #000; padding: 2px 18px 2px 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.24em; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 100%, 0 100%); }
-.ff__query { font-family: Orbitron, "Share Tech Mono", sans-serif; font-size: 20px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 1px 0 #999, 0 2px 0 #666, 0 3px 0 #333, 0 6px 10px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ff__close { align-self: flex-start; background: #000; border: 1px solid #777; color: #fff; width: 26px; height: 26px; font-size: 18px; line-height: 1; cursor: pointer; }
-.ff__close:hover { background: #fff; color: #000; }
-
-.ff__list { list-style: none; margin: 0; padding: 4px 10px 8px 2px; max-height: min(410px, 56vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #666 transparent; }
-.ff__row { display: flex; align-items: stretch; gap: 10px; margin-top: 9px; animation: ff-card 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-@keyframes ff-card { from { opacity: 0; transform: translateX(60px) rotateY(-35deg); } to { opacity: 1; transform: none; } }
-.ff__no { flex: none; width: 34px; display: grid; place-items: center; font-size: 14px; background: linear-gradient(135deg, #2e2e2e, #070707); border: 1px solid #777; box-shadow: 2px 2px 0 #444, 4px 4px 0 #1c1c1c; }
-.ff__sheet {
-  position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 5px 12px;
-  background: linear-gradient(180deg, #242424, #0d0d0d); border: 1px solid #5c5c5c; border-top-color: #cfcfcf;
-  box-shadow: 0 2px 0 #4a4a4a, 0 4px 0 #262626, 0 8px 12px rgba(0,0,0,0.7);
-  transition: transform 180ms, border-color 180ms;
+@media (prefers-reduced-motion: reduce) {
+  .ff *, .ff--closing * { animation: none !important; }
+  .ff--closing { opacity: 0; }
+  .ff-pulse { display: none; }
 }
-.ff__sheet::before { content: ""; position: absolute; left: -1px; bottom: 100%; width: 72px; height: 5px; background: #cfcfcf; clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 100%, 0 100%); }
-.ff__row:hover .ff__sheet { transform: translateY(-2px); border-color: #fff; }
-.ff__badge { position: relative; flex: none; width: 34px; height: 38px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-size: 10px; font-weight: 700; color: #000; background: linear-gradient(160deg, #fff, #9a9a9a); clip-path: polygon(0 0, 68% 0, 100% 26%, 100% 100%, 0 100%); }
-.ff__badge::after { content: ""; position: absolute; top: 0; right: 0; width: 32%; height: 26%; background: #555; }
-.ff__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.ff__name { font-size: 14px; letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ff__dir { font-size: 10px; letter-spacing: 0.08em; opacity: 0.55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ff__meta { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 10px; letter-spacing: 0.12em; opacity: 0.75; }
-.ff__row--open .ff__sheet { background: linear-gradient(180deg, #fff, #cfcfcf); color: #000; transform: translateY(-4px) scale(1.02); }
-.ff__bar { position: absolute; left: 0; bottom: 0; height: 3px; background: #000; animation: ff-bar 1.2s ease-out both; }
-@keyframes ff-bar { from { width: 0; } to { width: 100%; } }
-.ff__empty { margin: 8px 0; font-size: 12px; letter-spacing: 0.24em; opacity: 0.75; text-align: center; }
-.ff__hint { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.25); font-size: 9px; letter-spacing: 0.18em; opacity: 0.6; text-align: center; }
-@media (prefers-reduced-motion: reduce) { .ff__deck, .ff__row, .ff__core i, .ff__bar { animation: none; } }

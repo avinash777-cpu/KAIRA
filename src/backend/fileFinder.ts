@@ -43,7 +43,7 @@ const defaultDeps: FileFinderDeps = {
   },
 };
 
-const MAX_RESULTS = 12;
+const MAX_RESULTS = 30;
 const SCAN_LIMIT = 300;
 const STAT_LIMIT = 40;
 const RECENT_LIMIT = 200;

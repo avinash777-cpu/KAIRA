@@ -64,14 +64,36 @@ export interface ResultCommand {
   reveal: boolean;
 }
 
-/** "Open it", "open the second one", "show number 3 in Finder". */
+const BIG = ['thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+const UNITS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+/** Speech recognition often writes a number after "file" as a word that sounds like it. */
+const SOUNDS: Readonly<Record<string, string>> = { won: 'one', to: 'two', too: 'two', tree: 'three', for: 'four', fore: 'four', ate: 'eight' };
+
+function toDigits(text: string): string {
+  return text
+    .replace(/\b(number|no\.?|file)\s+(won|to|too|tree|for|fore|ate)$/, (_, head, word) => `${head} ${SOUNDS[word]}`)
+    .replace(/\btwenty[\s-]+(one|two|three|four|five|six|seven|eight|nine)\b/, (_, u) => String(21 + UNITS.indexOf(u)))
+    .replace(/\bthirty\b/, '30')
+    .replace(new RegExp(`\\b(${BIG.join('|')})\\b`), (w) => String(13 + BIG.indexOf(w)));
+}
+
+/** "Open it", "open file number 4", "show number 3 in Finder". */
 export function parseResultCommand(text: string): ResultCommand | null {
-  const t = text.trim().toLowerCase().replace(/[.!?।,]+$/u, '').replace(FILLER, '').replace(POLITE, '').trim();
-  const m = /^(open|show|reveal|select|choose|pick|number|no\.?)?\s*(?:the\s+)?(?:(?:number|no\.?|result)\s*)?(it|that|this|first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|1[0-2]|[1-9])(?:\s+(?:one|file|result))?(\s+in\s+finder)?$/.exec(t);
+  const t = toDigits(text.trim().toLowerCase().replace(/[.!?।,]+$/u, '').replace(FILLER, '').replace(POLITE, '').trim());
+  const m = /^(open|show|reveal|select|choose|pick|number|no\.?|file)?\s*(?:the\s+)?(?:file\s+)?(?:(?:number|no\.?|result)\s*)?(it|that|this|first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|30|[12]\d|[1-9])(?:\s+(?:one|file|result))?(\s+in\s+finder)?$/.exec(t);
   if (!m) return null;
   const index = ORDINALS[m[2]] ?? Number(m[2]);
   if (!index) return null;
   // Without a verb only a clear number or position counts: "it", "this" or "one" alone is just talk.
   if (!m[1] && /^(?:it|that|this|one)$/.test(m[2])) return null;
   return { index, reveal: m[1] === 'reveal' || Boolean(m[3]) };
+}
+
+/** "Next page", "previous", "close" while results are on screen. */
+export function parsePanelCommand(text: string): 'next' | 'previous' | 'close' | null {
+  const t = text.trim().toLowerCase().replace(/[.!?।,]+$/u, '').replace(FILLER, '').replace(POLITE, '').trim();
+  if (/^(?:(?:show\s+)?(?:the\s+)?next(?:\s+(?:page|files))?|more files|show more)$/.test(t)) return 'next';
+  if (/^(?:(?:show\s+)?(?:the\s+)?previous(?:\s+(?:page|files))?|go back)$/.test(t)) return 'previous';
+  if (/^(?:close(?:\s+(?:it|this|the files?|files))?|cancel|never ?mind)$/.test(t)) return 'close';
+  return null;
 }

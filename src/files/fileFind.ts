@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { ttsController } from '../voice2/tts';
-import { parseFindFile, parseResultCommand } from './parseFindFile';
+import { parseFindFile, parsePanelCommand, parseResultCommand } from './parseFindFile';
 
 const API = (import.meta.env?.VITE_ASSISTANT_API_BASE || 'http://127.0.0.1:8787').replace(/\/$/, '');
 
@@ -19,27 +19,41 @@ export interface FileFindSnapshot {
   readonly files: readonly FoundFile[];
   /** Index of the file being opened, or -1. */
   readonly opening: number;
+  /** Zero-based page of results on screen. */
+  readonly page: number;
+  /** True while the closing animation plays. */
+  readonly closing: boolean;
 }
 
-const HIDDEN: FileFindSnapshot = Object.freeze({ visible: false, query: '', files: [], opening: -1 });
+const HIDDEN: FileFindSnapshot = Object.freeze({ visible: false, query: '', files: [], opening: -1, page: 0, closing: false });
 let snapshot: FileFindSnapshot = HIDDEN;
 const listeners = new Set<() => void>();
 let hideTimer: ReturnType<typeof setTimeout> | null = null;
-const SHOW_MS = 30_000;
+const SHOW_MS = 60_000;
+export const PAGE_SIZE = 6;
+export const CLOSE_MS = 800;
 
 function set(next: FileFindSnapshot): void {
   snapshot = next;
   for (const listener of listeners) listener();
 }
 
-function hideLater(ms: number): void {
+function clearTimer(): void {
   if (hideTimer) clearTimeout(hideTimer);
-  hideTimer = setTimeout(() => set(HIDDEN), ms);
+  hideTimer = null;
 }
 
+function hideLater(ms: number): void {
+  clearTimer();
+  hideTimer = setTimeout(dismissFileFind, ms);
+}
+
+/** Plays the closing animation, then removes the panel. */
 export function dismissFileFind(): void {
-  if (hideTimer) clearTimeout(hideTimer);
-  set(HIDDEN);
+  if (!snapshot.visible || snapshot.closing) return;
+  clearTimer();
+  set({ ...snapshot, closing: true });
+  hideTimer = setTimeout(() => set(HIDDEN), CLOSE_MS);
 }
 
 export function useFileFind(): FileFindSnapshot {
@@ -50,8 +64,17 @@ export function useFileFind(): FileFindSnapshot {
   );
 }
 
+/** How much of the file name the search words cover: an exact name is 100. */
+export function matchScore(name: string, query: string): number {
+  const stem = name.toLowerCase().replace(/\.[a-z0-9]{1,5}$/, '');
+  const cover = Math.min(1, query.trim().length / Math.max(1, stem.length));
+  return Math.round(50 + 50 * cover);
+}
+
 const SAY = {
   en: {
+    finding: 'Finding the file.',
+    only: (c: number) => `There are only ${c} files.`,
     none: (q: string) => `I couldn't find any file called ${q}.`,
     one: (n: string) => `I found one file, ${n}. Should I open it? Say open it.`,
     many: (c: number, q: string) => `I found ${c} files with ${q} in the name. Which one do you want me to open? Say the number.`,
@@ -61,6 +84,8 @@ const SAY = {
     unsupported: 'I can only search files on a Mac.',
   },
   hi: {
+    finding: 'फ़ाइल ढूँढ रही हूँ।',
+    only: (c: number) => `सिर्फ़ ${c} फ़ाइलें हैं।`,
     none: (q: string) => `मुझे ${q} नाम की कोई फ़ाइल नहीं मिली।`,
     one: (n: string) => `मुझे ${n} मिली। खोलने के लिए कहिए, इसे खोलो।`,
     many: (c: number, q: string) => `नाम में ${q} वाली ${c} फ़ाइलें मिलीं। कौन सी खोलूँ? नंबर बताइए।`,
@@ -70,6 +95,8 @@ const SAY = {
     unsupported: 'मैं फ़ाइलें सिर्फ़ Mac पर खोज सकती हूँ।',
   },
   te: {
+    finding: 'ఫైల్ వెతుకుతున్నాను.',
+    only: (c: number) => `${c} ఫైల్స్ మాత్రమే ఉన్నాయి.`,
     none: (q: string) => `${q} అనే ఫైల్ దొరకలేదు.`,
     one: (n: string) => `${n} దొరికింది. ఓపెన్ ఇట్ అని చెప్పండి.`,
     many: (c: number, q: string) => `పేరులో ${q} ఉన్న ${c} ఫైల్స్ దొరికాయి. ఏది ఓపెన్ చేయాలి? నంబర్ చెప్పండి.`,
@@ -108,29 +135,34 @@ export function searchTerm(spoken: string): string {
  */
 export async function searchFiles(spoken: string, lang: Lang, isCurrent: () => boolean, reportNone = false): Promise<boolean> {
   const query = searchTerm(spoken);
+  // She says she is looking while the search runs.
+  clearTimer();
+  set(HIDDEN);
+  const announced = speak(SAY[lang].finding, lang);
   let files: FoundFile[] = [];
   let unsupported = false;
   try {
-    const res = await fetch(`${API}/v1/files/find?q=${encodeURIComponent(query)}&limit=12`);
+    const res = await fetch(`${API}/v1/files/find?q=${encodeURIComponent(query)}&limit=30`);
     if (res.status === 501) unsupported = true;
     else if (res.ok) files = ((await res.json()) as { files?: FoundFile[] }).files ?? [];
   } catch {
     files = [];
   }
+  await announced;
   if (!isCurrent()) return true;
 
   if (unsupported) {
     if (reportNone) await speak(SAY[lang].unsupported, lang);
     return reportNone;
   }
-  if (files.length === 0 && !reportNone) return false;
   if (files.length === 0) {
-    set({ visible: true, query, files: [], opening: -1 });
-    hideLater(3500);
+    if (!reportNone) return false;
     await speak(SAY[lang].none(query), lang);
     return true;
   }
-  set({ visible: true, query, files, opening: -1 });
+  // Closest name first; files that tie stay in the order the search gave.
+  files = [...files].sort((x, y) => matchScore(y.name, query) - matchScore(x.name, query));
+  set({ visible: true, query, files, opening: -1, page: 0, closing: false });
   hideLater(SHOW_MS);
   await speak(files.length === 1 ? SAY[lang].one(files[0].name) : SAY[lang].many(files.length, query), lang);
   return true;
@@ -147,30 +179,58 @@ function pickByName(text: string): { index: number; reveal: boolean } | null {
   return hits.length === 1 ? { index: hits[0].i + 1, reveal: false } : null;
 }
 
-/** Handles "open it" / "open the second one" while results are on screen. */
+/** Handles "open file number 4", "next" and "close" while results are on screen. */
 export async function handleResultCommand(text: string, lang: Lang, isCurrent: () => boolean): Promise<boolean> {
-  if (!snapshot.visible || snapshot.files.length === 0) return false;
+  if (!snapshot.visible || snapshot.closing || snapshot.files.length === 0) return false;
+
+  const action = parsePanelCommand(text);
+  if (action === 'close') {
+    dismissFileFind();
+    return true;
+  }
+  if (action) {
+    const pages = Math.ceil(snapshot.files.length / PAGE_SIZE);
+    const page = Math.max(0, Math.min(pages - 1, snapshot.page + (action === 'next' ? 1 : -1)));
+    set({ ...snapshot, page });
+    hideLater(SHOW_MS);
+    return true;
+  }
+
   const cmd = parseResultCommand(text) ?? pickByName(text);
   if (!cmd) return false;
   const file = snapshot.files[cmd.index - 1];
-  if (!file) return false;
+  if (!file) {
+    await speak(SAY[lang].only(snapshot.files.length), lang);
+    return true;
+  }
 
-  set({ ...snapshot, opening: cmd.index - 1 });
-  hideLater(SHOW_MS);
-  let how: 'opened' | 'revealed' | null = null;
+  // Highlight the card, say the name, close the panel, then open the file, so the
+  // closing animation is seen before another window takes the screen.
+  clearTimer();
+  const files = snapshot.files;
+  set({ ...snapshot, opening: cmd.index - 1, page: Math.floor((cmd.index - 1) / PAGE_SIZE) });
+  await speak(cmd.reveal ? SAY[lang].revealed(file.name) : SAY[lang].opening(file.name), lang);
+  // A newer search replaced these results.
+  if (snapshot.files !== files) return true;
+  if (!isCurrent()) {
+    set({ ...snapshot, opening: -1 });
+    hideLater(SHOW_MS);
+    return true;
+  }
+  dismissFileFind();
+  await new Promise((resolve) => setTimeout(resolve, CLOSE_MS));
+
+  let opened = false;
   try {
     const res = await fetch(`${API}/v1/files/open`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path: file.path, reveal: cmd.reveal }),
     });
-    if (res.ok) how = ((await res.json()) as { how?: 'opened' | 'revealed' }).how ?? 'opened';
+    opened = res.ok;
   } catch {
-    how = null;
+    opened = false;
   }
-  if (!isCurrent()) return true;
-  if (how) hideLater(1800);
-  else set({ ...snapshot, opening: -1 });
-  await speak(how === 'revealed' ? SAY[lang].revealed(file.name) : how ? SAY[lang].opening(file.name) : SAY[lang].failed(file.name), lang);
+  if (!opened && isCurrent()) await speak(SAY[lang].failed(file.name), lang);
   return true;
 }
