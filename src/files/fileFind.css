@@ -1,7 +1,9 @@
-/* Orbital file selector. Only transform, opacity and stroke offset animate, so it stays smooth. */
+/* Orbital file selector. Cards and effects are separate layers that only move and fade, so the graphics chip does the work. */
 .ff { position: fixed; inset: 0; z-index: 2000; pointer-events: none; font-family: "Share Tech Mono", ui-monospace, monospace; }
-.ff-shade { position: absolute; inset: 0; animation: ff-fade 420ms ease-out both; }
-.ff-stage { position: absolute; overflow: visible; }
+.ff-shade { position: absolute; inset: 0; animation: ff-fade 300ms ease-out both; }
+.ff-stage { position: absolute; width: 1470px; height: 830px; transform-origin: 0 0; perspective: 1500px; perspective-origin: 735px 420px; }
+.ff-layer { position: absolute; left: 0; top: 0; overflow: visible; }
+.ff-stage i { position: absolute; display: block; }
 .ff-stage text { letter-spacing: 1.5px; }
 .ff-stage .ff-display { font-family: Orbitron, sans-serif; font-weight: 700; }
 .ff-light { fill: #fff; }
@@ -27,46 +29,108 @@
 .ff-node { fill: #000; stroke: #fff; stroke-width: 1.6; }
 .ff-node--on { fill: #fff; }
 
-.ff-rail { fill: none; stroke: #fff; stroke-width: 1.6; stroke-dasharray: 1; animation: ff-draw 420ms ease-out both; }
+.ff-rail { fill: none; stroke: #fff; stroke-width: 1.6; stroke-dasharray: 1; animation: ff-draw 360ms ease-out both; animation-delay: 400ms; }
 .ff-rail--thin { stroke-width: 0.7; opacity: 0.4; }
 .ff-wire--on .ff-rail { stroke-width: 2.8; }
 .ff-wire--on .ff-rail--thin { stroke-width: 1; }
 .ff-pulse { fill: none; stroke: #fff; stroke-width: 5; stroke-dasharray: 0.012 0.018 0.012 0.958; animation: ff-pulse 2.2s linear 700ms infinite backwards; opacity: 0.9; }
 
-.ff-card { animation: ff-card-in 560ms cubic-bezier(0.18, 0.9, 0.22, 1.12) both; }
-.ff--opening .ff-card:not(.ff-card--on) { opacity: 0.3; transition: opacity 260ms; }
-.ff--opening .ff-wire:not(.ff-wire--on) { opacity: 0.25; transition: opacity 260ms; }
-.ff--opening .ff-wire--on .ff-pulse { animation: ff-pulse 700ms linear infinite; }
-.ff--opening .ff-card--on .ff-halo { animation: ff-flash 420ms ease-in-out infinite alternate; }
 
-.ff-ring { transform-origin: 735px 420px; animation: ff-ring-in 620ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+/* ---- Opening: the Core charges, detonates, and throws the cards out in 3D. ---- */
+.ff-vortex { position: absolute; }
+.ff-card { position: relative; width: 100%; height: 100%; animation: ff-card-in 900ms cubic-bezier(0.16, 0.85, 0.25, 1) var(--delay) both; }
+.ff-card svg { display: block; overflow: visible; }
+
+.ff-burst { left: 435px; top: 120px; width: 600px; height: 600px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fff 0 6%, rgba(255,255,255,0.55) 18%, transparent 62%); animation: ff-burst 700ms ease-out 240ms both; }
+.ff-wave { left: 535px; top: 220px; width: 400px; height: 400px; border-radius: 50%; border: 2px solid #fff; opacity: 0;
+  animation: ff-wave 900ms cubic-bezier(0.15, 0.7, 0.3, 1) calc(260ms + var(--k) * 130ms) both; }
+.ff-ray { left: 735px; top: 419px; width: 260px; height: 2px; transform-origin: 0 50%; opacity: 0;
+  background: linear-gradient(90deg, transparent, #fff); animation: ff-ray 620ms ease-in calc(230ms + var(--k) * 45ms) both; }
+
+.ff-ring { transform-origin: 735px 420px; animation: ff-ring-in 800ms cubic-bezier(0.2, 0.9, 0.2, 1.2) both; }
 .ff-spin { transform-origin: 735px 420px; animation: ff-spin 40s linear infinite; }
-.ff-tag { animation: ff-tag-in 420ms ease-out 420ms both; }
-.ff-tag--top { --from: 24px; }
-.ff-tag--bottom { --from: -24px; }
+.ff-gyro { transform-origin: 735px 420px; fill: none; stroke: #fff; }
+.ff-gyro--a { stroke-width: 5; stroke-dasharray: 90 40 8 40; animation: ff-gyro-a 1500ms cubic-bezier(0.15, 0.8, 0.2, 1) both; }
+.ff-gyro--b { stroke-width: 1.5; stroke-dasharray: 2 9; animation: ff-gyro-b 1700ms cubic-bezier(0.15, 0.8, 0.2, 1) 80ms both; }
+.ff-gyro--c { stroke-width: 2; stroke-dasharray: 210 120 30 60; animation: ff-gyro-c 1900ms cubic-bezier(0.15, 0.8, 0.2, 1) 160ms both; }
 
-/* Closing: cards dive back into the Core, wires retract, the ring collapses. */
-.ff--closing .ff-card { animation: ff-card-out 520ms cubic-bezier(0.55, 0, 0.8, 0.25) both !important; }
-.ff--closing .ff-rail { animation: ff-retract 420ms ease-in 120ms both !important; }
-.ff--closing .ff-pulse, .ff--closing .ff-wire circle, .ff--closing .ff-wire .ff-node, .ff--closing .ff-tag { animation: ff-out 300ms ease-in both; }
-.ff--closing .ff-ring { animation: ff-ring-out 480ms ease-in 320ms both; }
-.ff--closing .ff-shade { animation: ff-out 380ms ease-in 420ms both; }
+.ff-scan { left: 26px; right: 26px; top: 20px; height: 40px; opacity: 0; border-bottom: 3px solid #fff;
+  background: linear-gradient(transparent, rgba(255,255,255,0.5)); animation: ff-scan 620ms ease-in-out calc(var(--delay) + 620ms) both; }
+.ff-flash { left: 30px; right: 30px; top: 24px; bottom: 32px; background: #fff; opacity: 0; animation: ff-hit 420ms ease-out calc(var(--delay) + 520ms) both; }
+.ff-spark { width: 26px; height: 2px; background: #fff; opacity: 0; animation: ff-spark 620ms cubic-bezier(0.1, 0.7, 0.3, 1) calc(var(--delay) + 560ms) both; }
+
+.ff-tag { animation: ff-tag-in 480ms steps(1) 760ms both; }
+.ff-line { left: 0; top: 419px; width: 1470px; height: 3px; background: #fff; opacity: 0; box-shadow: 0 0 22px 6px rgba(255,255,255,0.7); }
+
+/* ---- Choosing: the picked card jumps forward, the rest fall back. ---- */
+.ff-vortex { transition: transform 420ms cubic-bezier(0.2, 0.9, 0.2, 1.4), opacity 260ms; }
+.ff--opening .ff-vortex:not(.ff-vortex--on) { opacity: 0.25; transform: scale(0.96); }
+.ff--opening .ff-vortex--on { transform: translateZ(90px); }
+.ff--opening .ff-vortex--on .ff-flash { animation: ff-hit 500ms ease-out 3; }
+.ff--opening .ff-wire:not(.ff-wire--on) { opacity: 0.2; transition: opacity 260ms; }
+.ff--opening .ff-wire--on .ff-pulse { animation: ff-pulse 500ms linear infinite; }
+.ff--opening .ff-gyro--a { animation: ff-spin 1.4s linear infinite; }
+
+/* ---- Closing: glitch, get sucked into the Core in a vortex, implode to a line. ---- */
+.ff--closing .ff-card { animation: ff-glitch 420ms steps(1) var(--order) both; }
+.ff--closing .ff-vortex { animation: ff-suck 620ms cubic-bezier(0.6, -0.15, 0.85, 0.35) calc(300ms + var(--order)) both; transition: none; }
+.ff--closing .ff-rail { animation: ff-retract 420ms ease-in 420ms both; animation-delay: 420ms; }
+.ff--closing .ff-pulse, .ff--closing .ff-wire circle, .ff--closing .ff-wire .ff-node { animation: ff-out 300ms ease-in 500ms both; }
+.ff--closing .ff-tag { animation: ff-tag-out 500ms steps(1) 300ms both; }
+.ff--closing .ff-ring { animation: ff-ring-out 520ms cubic-bezier(0.6, -0.3, 0.9, 0.5) 640ms both; }
+.ff--closing .ff-gyro { animation: ff-ring-out 480ms ease-in 600ms both; }
+.ff--closing .ff-burst { animation: ff-burst 380ms ease-out 1040ms both; }
+.ff--closing .ff-wave { animation: ff-implode 520ms ease-in calc(420ms + var(--k) * 110ms) both; }
+.ff--closing .ff-ray { animation: ff-ray-in 460ms ease-in calc(440ms + var(--k) * 50ms) both; }
+.ff--closing .ff-line { animation: ff-line 340ms ease-in 1060ms both; }
+.ff--closing .ff-shade { animation: ff-out 300ms ease-in 1100ms both; }
 
 @keyframes ff-fade { from { opacity: 0; } }
 @keyframes ff-out { to { opacity: 0; } }
 @keyframes ff-draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
 @keyframes ff-retract { from { stroke-dashoffset: 0; } 99% { opacity: 1; } to { stroke-dashoffset: 1; opacity: 0; } }
 @keyframes ff-pulse { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes ff-card-in { from { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.12); } 40% { opacity: 1; } }
-@keyframes ff-card-out { 25% { opacity: 1; transform: scale(1.06); } to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.08); } }
-@keyframes ff-ring-in { from { opacity: 0; transform: rotate(-120deg) scale(1.5); } }
-@keyframes ff-ring-out { to { opacity: 0; transform: rotate(120deg) scale(0.4); } }
+@keyframes ff-card-in {
+  0% { opacity: 0; transform: translate3d(var(--dx), var(--dy), -900px) rotateY(calc(var(--side) * 200deg)) rotateX(70deg) rotateZ(calc(var(--side) * -40deg)) scale(0.1); }
+  15% { opacity: 1; }
+  58% { opacity: 1; transform: translate3d(calc(var(--dx) * -0.07), calc(var(--dy) * -0.07), 220px) rotateY(calc(var(--side) * -28deg)) rotateX(-12deg) scale(1.06); }
+  72% { transform: translate3d(0, 0, -60px) rotateY(calc(var(--side) * 12deg)) rotateX(5deg); }
+  75% { opacity: 0.25; transform: translate3d(14px, 0, 0) skewX(-14deg); }
+  79% { opacity: 1; transform: translate3d(-9px, 0, 0) skewX(8deg); }
+  86% { transform: translate3d(0, 0, 0) rotateY(calc(var(--side) * -4deg)); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes ff-glitch {
+  0% { transform: none; opacity: 1; }
+  15% { transform: translate3d(-22px, 0, 0) skewX(24deg); }
+  30% { transform: translate3d(18px, -4px, 0) scale(1.08, 0.86); opacity: 0.4; }
+  45% { transform: translate3d(-8px, 3px, 0) skewX(-18deg); opacity: 1; }
+  60% { transform: scale(0.94, 1.12); opacity: 0.55; }
+  75% { transform: translate3d(12px, 0, 0); opacity: 1; }
+  100% { transform: rotateY(calc(var(--side) * 62deg)) rotateX(18deg); }
+}
+@keyframes ff-suck { 25% { transform: rotate(-9deg) scale(1.07); } 100% { opacity: 0; transform: rotate(210deg) scale(0.02); } }
+@keyframes ff-burst { 0% { opacity: 0; transform: scale(0.1); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes ff-wave { 0% { opacity: 0; transform: scale(0.2); } 20% { opacity: 0.9; } 100% { opacity: 0; transform: scale(3); } }
+@keyframes ff-implode { 0% { opacity: 0; transform: scale(2.8); } 40% { opacity: 0.9; } 100% { opacity: 0; transform: scale(0.1); } }
+@keyframes ff-ray { 0% { opacity: 0; transform: rotate(var(--a)) translateX(40px) scaleX(0.1); } 40% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(720px) scaleX(1.4); } }
+@keyframes ff-ray-in { 0% { opacity: 0; transform: rotate(var(--a)) translateX(720px) scaleX(1.4); } 40% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(20px) scaleX(0.1); } }
+@keyframes ff-ring-in { 0% { opacity: 0; transform: rotate(-260deg) scale(2.6); } }
+@keyframes ff-ring-out { to { opacity: 0; transform: rotate(240deg) scale(0.05); } }
+@keyframes ff-gyro-a { 0% { opacity: 0; transform: rotate(-400deg) scale(0.2); } 30% { opacity: 1; } 75% { opacity: 0.8; } 100% { opacity: 0.35; transform: none; } }
+@keyframes ff-gyro-b { 0% { opacity: 0; transform: rotate(420deg) scale(2.4); } 30% { opacity: 1; } 100% { opacity: 0.45; transform: none; } }
+@keyframes ff-gyro-c { 0% { opacity: 0; transform: rotate(-300deg) scale(3); } 30% { opacity: 0.9; } 100% { opacity: 0.18; transform: none; } }
+@keyframes ff-scan { 0% { opacity: 0; transform: translateY(0); } 15%, 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(100px); } }
+@keyframes ff-hit { 0% { opacity: 0; } 15% { opacity: 0.85; } 100% { opacity: 0; } }
+@keyframes ff-spark { 0% { opacity: 0; transform: rotate(var(--a)) translateX(60px); } 20% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--r)) scaleX(0.2); } }
 @keyframes ff-spin { to { transform: rotate(360deg); } }
-@keyframes ff-tag-in { from { opacity: 0; transform: translateY(var(--from)); } }
-@keyframes ff-flash { from { opacity: 0.1; } to { opacity: 0.6; } }
+@keyframes ff-tag-in { 0% { opacity: 0; } 20% { opacity: 1; } 35% { opacity: 0.1; } 50% { opacity: 1; } 65% { opacity: 0.3; } 80%, 100% { opacity: 1; } }
+@keyframes ff-tag-out { 0% { opacity: 1; } 20% { opacity: 0.1; } 40% { opacity: 1; } 60% { opacity: 0.2; } 75% { opacity: 0.7; } 100% { opacity: 0; } }
+@keyframes ff-line { 0% { opacity: 0; transform: scaleX(0.05) scaleY(8); } 30% { opacity: 1; transform: scaleX(1) scaleY(1); } 100% { opacity: 0; transform: scaleX(0); } }
 
 @media (prefers-reduced-motion: reduce) {
   .ff *, .ff--closing * { animation: none !important; }
   .ff--closing { opacity: 0; }
-  .ff-pulse { display: none; }
+  .ff-pulse, .ff-burst, .ff-wave, .ff-ray, .ff-scan, .ff-flash, .ff-spark, .ff-line { display: none; }
 }

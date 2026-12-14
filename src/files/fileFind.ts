@@ -31,7 +31,7 @@ const listeners = new Set<() => void>();
 let hideTimer: ReturnType<typeof setTimeout> | null = null;
 const SHOW_MS = 60_000;
 export const PAGE_SIZE = 6;
-export const CLOSE_MS = 800;
+export const CLOSE_MS = 1400;
 
 function set(next: FileFindSnapshot): void {
   snapshot = next;

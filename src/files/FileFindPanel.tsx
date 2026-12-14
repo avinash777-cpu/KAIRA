@@ -41,6 +41,28 @@ function kind(file: FoundFile): string {
   return /\.([A-Za-z0-9]{1,4})$/.exec(file.name)?.[1].toUpperCase() ?? 'FILE';
 }
 
+const GLYPHS = 'ABCDEFGHJKLMNPRSTUVXYZ0123456789#%/<>';
+
+function useDecode(text: string, delay: number): string {
+  const [frame, setFrame] = useState(0);
+  const total = 18;
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setFrame(total); return undefined; }
+    let n = 0;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const start = setTimeout(() => {
+      timer = setInterval(() => {
+        n += 1;
+        setFrame(n);
+        if (n >= total) clearInterval(timer);
+      }, 40);
+    }, delay);
+    return () => { clearTimeout(start); clearInterval(timer); };
+  }, [text, delay]);
+  const done = Math.floor((frame / total) * text.length);
+  return text.slice(0, done) + [...text.slice(done)].map((c, i) => (c === ' ' ? c : GLYPHS[(i * 7 + frame * 11) % GLYPHS.length])).join('');
+}
+
 /** Where the Core sits on screen, and the scale of the design grid. */
 function useCoreAnchor() {
   const read = () => {
@@ -91,14 +113,25 @@ function Card({ file, number, query, slot: [x, y], order, selected }: CardProps)
   const ink = selected ? 'ff-dark' : 'ff-light';
   const socket = left ? x + W - 2 : x + 2;
   const out = left ? 1 : -1;
+  const bx0 = x - 30;
+  const by0 = y - 24;
+  const bw = W + 60;
+  const bh = H + 56;
+  const delay = 520 + order * 130;
+  const name = useDecode(clip(file.name, 22), delay + 280);
   const style = {
+    left: bx0, top: by0, width: bw, height: bh,
     '--dx': `${CX - (x + W / 2)}px`,
     '--dy': `${CY - (y + H / 2)}px`,
-    transformOrigin: `${x + W / 2}px ${y + H / 2}px`,
-    animationDelay: `${260 + order * 90}ms`,
+    '--side': left ? 1 : -1,
+    '--delay': `${delay}ms`,
+    '--order': `${order * 60}ms`,
   } as CSSProperties;
+  const core = `${CX - bx0}px ${CY - by0}px`;
   return (
-    <g className={`ff-card${selected ? ' ff-card--on' : ''}`} style={style}>
+    <div className={`ff-vortex${selected ? ' ff-vortex--on' : ''}`} style={{ ...style, transformOrigin: core }}>
+      <div className="ff-card">
+      <svg viewBox={`${bx0} ${by0} ${bw} ${bh}`} width={bw} height={bh}>
       {[3, 2, 1].map((k) => (
         <path key={k} className="ff-plate" style={{ opacity: 0.75 - k * 0.18 }} d={frame(x - out * k * 6, y + k * 6)} />
       ))}
@@ -118,7 +151,7 @@ function Card({ file, number, query, slot: [x, y], order, selected }: CardProps)
       <rect x={x + 26} y={y + 58} width="30" height="10" fill="#fff" />
       <text className="ff-dark" x={x + 41} y={y + 65.5} fontSize="7" textAnchor="middle">{kind(file)}</text>
 
-      <text className={`ff-display ${ink}`} x={x + 80} y={y + 44} fontSize={file.name.length > 18 ? 11.5 : 15}>{clip(file.name, 22)}</text>
+      <text className={`ff-display ${ink}`} x={x + 80} y={y + 44} fontSize={file.name.length > 18 ? 11.5 : 15}>{name}</text>
       <text className={`${ink} ff-dim`} x={x + 80} y={y + 61} fontSize="10">{clip(file.dir, 34)}</text>
       <text className={ink} x={x + 80} y={y + 77} fontSize="9">{selected ? '◆' : '◇'} MATCH · {pct}%</text>
       <path className={selected ? 'ff-ink' : 'ff-fill'} style={{ opacity: 0.2 }} d={range(20).map((k) => `M${x + 205 + k * 5} ${y + 72}h3v8h-3Z`).join('')} />
@@ -147,7 +180,18 @@ function Card({ file, number, query, slot: [x, y], order, selected }: CardProps)
           <text className="ff-display ff-dark" x={x + W - 68} y={y - 8} fontSize="9" textAnchor="middle">▶ TARGET LOCK</text>
         </g>
       )}
-    </g>
+      </svg>
+      <i className="ff-scan" />
+      <i className="ff-flash" />
+      </div>
+      {range(10).map((k) => (
+        <i
+          key={k}
+          className="ff-spark"
+          style={{ left: bw / 2, top: bh / 2, '--a': `${k * 36 + order * 11}deg`, '--r': `${170 + (k % 3) * 45}px` } as CSSProperties}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -195,37 +239,46 @@ function Orbit() {
   const first = page * PAGE_SIZE;
   const shown = files.slice(first, first + PAGE_SIZE);
   const selected = opening >= 0 ? opening : 0;
+  const title = useDecode(clip(query.toUpperCase(), 20), 700);
   return (
     <div className={`ff${closing ? ' ff--closing' : ''}${opening >= 0 ? ' ff--opening' : ''}`} role="status" aria-live="polite">
       <div
         className="ff-shade"
         style={{ background: `radial-gradient(circle at ${x}px ${y}px, transparent 0 ${190 * s}px, rgba(0,0,0,0.8) ${262 * s}px)` }}
       />
-      <svg
-        className="ff-stage"
-        viewBox="0 0 1470 830"
-        width={1470 * s}
-        height={830 * s}
-        style={{ left: x - CX * s, top: y - CY * s }}
-      >
-        <g className="ff-ring">
+      <div className="ff-stage" style={{ left: x - CX * s, top: y - CY * s, transform: `scale(${s})` }}>
+        <i className="ff-burst" />
+        {range(4).map((k) => <i key={k} className="ff-wave" style={{ '--k': k } as CSSProperties} />)}
+        {range(28).map((k) => (
+          <i key={k} className="ff-ray" style={{ '--a': `${(k * 360) / 28 + (k % 2) * 5}deg`, '--k': k % 5 } as CSSProperties} />
+        ))}
+
+        <svg className="ff-layer ff-ring" viewBox="0 0 1470 830" width="1470" height="830">
           <circle className="ff-frame ff-frame--fine" cx={CX} cy={CY} r="202" />
           <g className="ff-spin"><Ticks r={206} n={144} len={4} /></g>
           <path className="ff-arc" d={`M${polar(218, -35).join(' ')}A218 218 0 0 1 ${polar(218, 35).join(' ')}M${polar(218, 145).join(' ')}A218 218 0 0 1 ${polar(218, 215).join(' ')}`} />
-        </g>
+        </svg>
+        {[[232, 'a'], [250, 'b'], [268, 'c']].map(([r, id]) => (
+          <svg key={id} className={`ff-layer ff-gyro ff-gyro--${id}`} viewBox="0 0 1470 830" width="1470" height="830">
+            <circle cx={CX} cy={CY} r={r} />
+          </svg>
+        ))}
 
-        {shown.map((f, i) => <Wire key={f.path} slot={slots[i]} order={i} selected={first + i === selected} />)}
+        <svg className="ff-layer" viewBox="0 0 1470 830" width="1470" height="830">
+          {shown.map((f, i) => <Wire key={f.path} slot={slots[i]} order={i} selected={first + i === selected} />)}
+        </svg>
+
         {shown.map((f, i) => (
           <Card key={f.path} file={f} number={first + i + 1} query={query} slot={slots[i]} order={i} selected={first + i === selected} />
         ))}
 
-        <g className="ff-tag ff-tag--top">
+        <svg className="ff-layer ff-tag ff-tag--top" viewBox="0 0 1470 830" width="1470" height="830">
           <path className="ff-box" d={poly([[CX - 58, CY - 226], [CX + 58, CY - 226], [CX + 46, CY - 205], [CX - 46, CY - 205]])} />
           <text className="ff-display ff-light" x={CX} y={CY - 211} fontSize="10" textAnchor="middle">{files.length} FOUND</text>
-        </g>
-        <g className="ff-tag ff-tag--bottom">
+        </svg>
+        <svg className="ff-layer ff-tag ff-tag--bottom" viewBox="0 0 1470 830" width="1470" height="830">
           <path className="ff-fill" d={poly([[CX - 92, CY + 196], [CX + 92, CY + 196], [CX + 112, CY + 216], [CX + 92, CY + 236], [CX - 92, CY + 236], [CX - 112, CY + 216]])} />
-          <text className="ff-display ff-dark" x={CX} y={CY + 223} fontSize={query.length > 12 ? 12 : 19} letterSpacing={query.length > 12 ? 2 : 6} textAnchor="middle">{clip(query.toUpperCase(), 20)}</text>
+          <text className="ff-display ff-dark" x={CX} y={CY + 223} fontSize={query.length > 12 ? 12 : 19} letterSpacing={query.length > 12 ? 2 : 6} textAnchor="middle">{title}</text>
           {pages > 1 && (
             <>
               {range(pages).map((k) => (
@@ -234,8 +287,9 @@ function Orbit() {
               <text className="ff-light ff-dim" x={CX} y={CY + 278} fontSize="9" letterSpacing="4" textAnchor="middle">PAGE {page + 1} / {pages}</text>
             </>
           )}
-        </g>
-      </svg>
+        </svg>
+        <i className="ff-line" />
+      </div>
     </div>
   );
 }
