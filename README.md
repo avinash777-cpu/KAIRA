@@ -59,8 +59,8 @@ Never commit `.env`. It is ignored by Git.
 The model is too large to keep in this repository.
 
 ```bash
-mkdir -p public/models
-curl -L -o public/models/vosk-model-small-en-us-0.15.tar.gz \
+mkdir -p frontend/public/models
+curl -L -o frontend/public/models/vosk-model-small-en-us-0.15.tar.gz \
   https://ccoreilly.github.io/vosk-browser/models/vosk-model-small-en-us-0.15.tar.gz
 ```
 
@@ -69,7 +69,7 @@ curl -L -o public/models/vosk-model-small-en-us-0.15.tar.gz \
 Start the backend in one terminal:
 
 ```bash
-HOST=127.0.0.1 PORT=8787 npx tsx src/backend/server.ts
+HOST=127.0.0.1 PORT=8787 npx tsx backend/server.ts
 ```
 
 Start the app in a second terminal:
@@ -94,16 +94,19 @@ The app opens at `http://localhost:5173`.
 ## Project structure
 
 ```
-src/
-  backend/     AI response, speech-to-text and text-to-speech services
-  components/  3D core, widgets and shared UI
-  core/        State controller and animation logic
-  hud/         HUD frame and messages
-  services/    Assistant, weather and system metrics clients
-  shared/      Code used by both frontend and backend
-  store/       App state
-  voice2/      Voice pipeline
-  worldmap/    World map widget
+frontend/
+  public/          Audio worklets and the speech model
+  src/
+    core/          AI Core: 3D visuals and state controller
+    widgets/       Dashboard widgets (weather, clock, world map, system, ...)
+    features/      app-launch, file-search, boot-shutdown, voice, answer-hud, chat
+    components/    Shared UI
+    services/      Assistant, weather and system metrics clients
+    store/         App state
+backend/
+  server.ts        AI response, speech, app and file services
+  shared/          Code used by both frontend and backend
+  scripts/         Dev runner
 ```
 
 ## Data credits

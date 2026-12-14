@@ -4,13 +4,13 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/dev.cjs",
-    "build": "vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "verify": "tsc --noEmit && vitest run src && vite build"
+    "dev": "node backend/scripts/dev.cjs",
+    "build": "vite build frontend",
+    "preview": "vite preview frontend",
+    "typecheck": "tsc --noEmit -p frontend",
+    "test": "vitest run --config frontend/vitest.config.ts",
+    "test:watch": "vitest --config frontend/vitest.config.ts",
+    "verify": "tsc --noEmit -p frontend && vitest run --config frontend/vitest.config.ts && vite build frontend"
   },
   "dependencies": {
     "@fontsource/bodoni-moda": "^5.3.0",

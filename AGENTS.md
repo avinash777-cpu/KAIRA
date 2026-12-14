@@ -1,23 +1,23 @@
 # KAIRA — Agent Rules
 
 ## Project
-- KAIRA desktop AI assistant (React + Vite + Three.js, backend in `src/backend`).
+- KAIRA desktop AI assistant (React + Vite + Three.js, frontend in `frontend/`, backend in `backend/`).
 - Name is **KAIRA**, never Nemotron/Jarvis.
 
 ## Protected (do not change)
 - AI Core geometry/particles/colors/activation — monochrome only, no wireframes.
 - HUD/answer visuals and animation, including the wave and text entrance — do not restyle.
-- `computeHudPlacement` semantics (≥24px Core clearance, bottom-right preference) — do not change; implementation lives in `src/hud/hudLayout.ts`.
+- `computeHudPlacement` semantics (≥24px Core clearance, bottom-right preference) — do not change; implementation lives in `frontend/src/features/answer-hud/hudLayout.ts`.
 - `CoreStateController` public API and its existing `SPEAKING` label/visual behavior.
 
 ## Workflow Rules
 - Preserve uncommitted changes. No commit/reset/revert/clean/stash.
-- Never touch `.env` or `vite.config.js`.
+- Never touch `.env` or `frontend/vite.config.js`.
 - No unrelated refactors. No new runtime dependencies (devDependencies only if essential, and say so). The only approved voice dependency is `node-edge-tts@1.2.12` (MIT).
 - Don't launch the browser. Keep reports short but COMPLETE (never truncate). Always include root cause with `file:line`.
 
 ## Verification (mandatory before saying done)
-- Run `npm run verify` (runs `tsc --noEmit && vitest run src && vite build`).
+- Run `npm run verify` (type check, tests and build for both folders).
 - Never run bare `npm test` (times out on `.agents/skills` tests).
 - Ignore expected "Rate limited" stderr and pre-existing `css-syntax-error` build warning.
 
@@ -36,7 +36,7 @@
 
 ## Voice: TTS-First Plan
 - Phase 1 (current): text-to-speech only. The answer text shown in the HUD is the single source of truth; one reply becomes one ordered speech queue. No microphone capture, wake word, or speech recognition yet.
-- Voice path: reply → `src/voice/tts` (language detection + speech chunks) → backend `POST /v1/tts` → Edge TTS. Browser `speechSynthesis` is fallback; a silent skip is the last resort.
+- Voice path: reply → `frontend/src/features/voice/tts` (language detection + speech chunks) → backend `POST /v1/tts` → Edge TTS. Browser `speechSynthesis` is fallback; a silent skip is the last resort.
 - Required female voices: `te-IN-ShrutiNeural`, `hi-IN-SwaraNeural`, `en-IN-NeerjaNeural` (en-US female fallback if needed).
 - Never log the spoken text or write audio to disk; Edge audio is buffered/streamed in memory.
 - Settings persist under `kairaTtsEnabled`; `?tts=off` is a hard session lock. `Ctrl/Cmd+Shift+M` toggles mute.
