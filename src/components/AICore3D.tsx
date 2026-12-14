@@ -11,7 +11,7 @@ function AdaptiveResolution({ min, max }: { min: number; max: number }) {
     if (st.last) st.avg += (Math.min(now - st.last, 100) - st.avg) * 0.08;
     st.last = now;
     if (now < st.hold) return;
-    const next = st.avg > 19 ? Math.max(min, st.dpr - 0.15) : st.avg < 15.5 ? Math.min(max, st.dpr + 0.1) : st.dpr;
+    const next = st.avg > 24 ? Math.max(min, st.dpr - 0.1) : st.avg < 15.5 ? Math.min(max, st.dpr + 0.1) : st.dpr;
     if (next !== st.dpr) { st.dpr = next; setDpr(next); st.hold = now + 1500; }
   });
   return null;
@@ -3718,7 +3718,7 @@ export function AICore3D({
           <directionalLight position={[0, 6, 2]} intensity={0.12} color="#9a9a9a" />
 
           <CoreDriver c={ctrl} />
-          {!reduced && <AdaptiveResolution min={dpr[0]} max={dpr[1]} />}
+          {!reduced && <AdaptiveResolution min={Math.max(dpr[0], Math.min(1.25, dpr[1]))} max={dpr[1]} />}
           <group>
             <AtomicDispersion c={ctrl} reduced={reduced} dispRef={dispRef} />
             <DustField />
