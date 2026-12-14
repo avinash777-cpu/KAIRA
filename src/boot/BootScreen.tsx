@@ -49,9 +49,9 @@ function Scene({ shuttingDown }: { shuttingDown: boolean }) {
       start ??= now;
       const seconds = (now - start) / 1000;
       // If the GPU cannot hold 60 fps, lower only the 3D resolution, in steps.
-      slow = last && now - last > 21 ? slow + 1 : Math.max(0, slow - 1);
+      slow = last && now - last > 19 ? slow + 1 : Math.max(0, slow - 1);
       last = now;
-      if (slow > 8 && scale > 0.6) { scale -= 0.15; slow = 0; fit(); }
+      if (slow > 4 && scale > 0.4) { scale -= 0.12; slow = 0; fit(); }
       renderer?.frame(Math.min(seconds, length), shuttingDown);
       if (seconds < length) raf = requestAnimationFrame(tick);
       else done();

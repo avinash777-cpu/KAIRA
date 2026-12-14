@@ -1,6 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useMemo, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
+
+/** Lowers the canvas resolution when frames run long, and raises it again when they are fast. */
+function AdaptiveResolution({ min, max }: { min: number; max: number }) {
+  const setDpr = useThree((s) => s.setDpr);
+  const st = useRef({ last: 0, avg: 16.7, dpr: max, hold: 0 }).current;
+  useFrame(() => {
+    const now = performance.now();
+    if (st.last) st.avg += (Math.min(now - st.last, 100) - st.avg) * 0.08;
+    st.last = now;
+    if (now < st.hold) return;
+    const next = st.avg > 19 ? Math.max(min, st.dpr - 0.15) : st.avg < 15.5 ? Math.min(max, st.dpr + 0.1) : st.dpr;
+    if (next !== st.dpr) { st.dpr = next; setDpr(next); st.hold = now + 1500; }
+  });
+  return null;
+}
 import * as THREE from 'three';
 import { AIState, PerformanceSettings } from '../core/types';
 import { CoreStateController } from '../core/CoreStateController';
@@ -3703,6 +3718,7 @@ export function AICore3D({
           <directionalLight position={[0, 6, 2]} intensity={0.12} color="#9a9a9a" />
 
           <CoreDriver c={ctrl} />
+          {!reduced && <AdaptiveResolution min={dpr[0]} max={dpr[1]} />}
           <group>
             <AtomicDispersion c={ctrl} reduced={reduced} dispRef={dispRef} />
             <DustField />

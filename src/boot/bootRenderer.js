@@ -103,9 +103,9 @@ const comp=prog(quadV,`in vec2 u;out vec4 o;uniform sampler2D t,a,b;void main(){
 function tex(w,h,fmt){const t=gl.createTexture();gl.activeTexture(33984);gl.bindTexture(3553,t);gl.texStorage2D(3553,1,fmt,w,h);for(const p of[10241,10240])gl.texParameteri(3553,p,9729);for(const p of[10242,10243])gl.texParameteri(3553,p,33071);return t}
 function rbuf(w,h,fmt,s){const r=gl.createRenderbuffer();gl.bindRenderbuffer(36161,r);gl.renderbufferStorageMultisample(36161,s,fmt,w,h);return r}
 function target(w,h,depthBuf){const t=tex(w,h,34842),f=gl.createFramebuffer();gl.bindFramebuffer(36160,f);gl.framebufferTexture2D(36160,36064,3553,t,0);const rb=depthBuf?[rbuf(w,h,33190,0)]:[];if(depthBuf)gl.framebufferRenderbuffer(36160,36096,36161,rb[0]);return{t,f,w,h,rb}}
-function msaa(w,h){const s=Math.min(4,gl.getParameter(36183)),f=gl.createFramebuffer(),c=rbuf(w,h,34842,s),d=rbuf(w,h,33190,s);gl.bindFramebuffer(36160,f);gl.framebufferRenderbuffer(36160,36064,36161,c);gl.framebufferRenderbuffer(36160,36096,36161,d);return{f,w,h,rb:[c,d]}}
+function msaa(w,h){const s=Math.min(2,gl.getParameter(36183)),f=gl.createFramebuffer(),c=rbuf(w,h,34842,s),d=rbuf(w,h,33190,s);gl.bindFramebuffer(36160,f);gl.framebufferRenderbuffer(36160,36064,36161,c);gl.framebufferRenderbuffer(36160,36096,36161,d);return{f,w,h,rb:[c,d]}}
 function shadowMap(n){const t=tex(n,n,33190),f=gl.createFramebuffer();gl.texParameteri(3553,34892,34894);gl.bindFramebuffer(36160,f);gl.framebufferTexture2D(36160,36096,3553,t,0);return{t,f,w:n,h:n}}
-const shadow=shadowMap(2048),dummy=shadowMap(4);let T=[],refl,ms,hdr,h1,h2,q1,q2;
+const shadow=shadowMap(1024),dummy=shadowMap(4);let T=[],refl,ms,hdr,h1,h2,q1,q2;
 function allocate(w,h){for(const x of T){gl.deleteFramebuffer(x.f);if(x.t)gl.deleteTexture(x.t);for(const r of x.rb||[])gl.deleteRenderbuffer(r)}
  const d=(v,n)=>Math.max(2,Math.round(v/n));refl=target(d(w,2),d(h,2),true);ms=msaa(w,h);hdr=target(w,h,false);h1=target(d(w,4),d(h,4));h2=target(d(w,4),d(h,4));q1=target(d(w,8),d(h,8));q2=target(d(w,8),d(h,8));T=[refl,ms,hdr,h1,h2,q1,q2]}
 const U=(p,n)=>gl.getUniformLocation(p,n),bind=(i,t)=>{gl.activeTexture(33984+i);gl.bindTexture(3553,t)},to=x=>{gl.bindFramebuffer(36160,x?x.f:null);gl.viewport(0,0,x?x.w:W,x?x.h:H)};
@@ -188,6 +188,6 @@ function frame(time,off){IT=off?sg(time,0,INTRO):1;const t=off?Math.max(0,time-I
 // cssW x cssH is the window; scale trades 3D sharpness for speed. Text is always native.
 function resize(cssW,cssH,dpr,scale){const full=Math.min(dpr,3840/cssW),pw=Math.round(cssW*full),ph=Math.round(cssH*full);
  if(ov.width!==pw||ov.height!==ph){ov.width=pw;ov.height=ph}const u=Math.min(pw/1440,ph/900);K=u;VW=pw/u;VH=ph/u;
- const w=Math.max(2,Math.round(pw*scale)),h=Math.max(2,Math.round(ph*scale));if(cv.width!==w||cv.height!==h||!T.length){W=cv.width=w;H=cv.height=h;allocate(w,h)}}
+ const fit=Math.min(1,Math.sqrt(2.2e6/(pw*ph))),sc=scale*fit,w=Math.max(2,Math.round(pw*sc)),h=Math.max(2,Math.round(ph*sc));if(cv.width!==w||cv.height!==h||!T.length){W=cv.width=w;H=cv.height=h;allocate(w,h)}}
 return { frame, resize, dispose() { gl.getExtension('WEBGL_lose_context')?.loseContext(); } };
 }
