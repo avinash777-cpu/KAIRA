@@ -95,17 +95,23 @@ export async function handleFindFile(text: string, lang: Lang, isCurrent: () => 
   return true;
 }
 
+/** "my resume file" searches for "resume": these words are rarely part of a file name. */
+export function searchTerm(spoken: string): string {
+  const kept = spoken.split(/\s+/).filter((w) => !/^(?:my|the|a|an|all|files?|documents?|docs?|pdfs?)$/i.test(w));
+  return kept.join(' ') || spoken;
+}
+
 /**
  * Looks for files with `query` in the name and shows them. With `reportNone`
  * false it stays silent when nothing matches, so the caller can say it instead.
  * Returns true when it handled the request.
  */
-export async function searchFiles(query: string, lang: Lang, isCurrent: () => boolean, reportNone = false): Promise<boolean> {
-
+export async function searchFiles(spoken: string, lang: Lang, isCurrent: () => boolean, reportNone = false): Promise<boolean> {
+  const query = searchTerm(spoken);
   let files: FoundFile[] = [];
   let unsupported = false;
   try {
-    const res = await fetch(`${API}/v1/files/find?q=${encodeURIComponent(query)}&limit=5`);
+    const res = await fetch(`${API}/v1/files/find?q=${encodeURIComponent(query)}&limit=12`);
     if (res.status === 501) unsupported = true;
     else if (res.ok) files = ((await res.json()) as { files?: FoundFile[] }).files ?? [];
   } catch {

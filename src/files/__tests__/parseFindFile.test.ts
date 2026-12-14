@@ -1,3 +1,4 @@
+import { searchTerm } from '../fileFind';
 import { describe, expect, it } from 'vitest';
 import { parseFindFile, parseResultCommand } from '../parseFindFile';
 
@@ -27,5 +28,20 @@ describe('parseResultCommand', () => {
     ['open the 3rd', 3, false], ['open 4', 4, false], ['show it in finder', 1, true], ['second', 2, false], ['the third one', 3, false], ['number 2', 2, false], ['2', 2, false], ['reveal the second one', 2, true],
   ])('%s', (text, index, reveal) => expect(parseResultCommand(text)).toEqual({ index, reveal }));
 
-  it.each(['open spotify', 'open the door', 'what is this', 'open 9', 'it', 'one', 'avinash resume'])('ignores %s', (text) => expect(parseResultCommand(text)).toBeNull());
+  it.each(['open spotify', 'open the door', 'what is this', 'open 13', 'it', 'one', 'avinash resume'])('ignores %s', (text) => expect(parseResultCommand(text)).toBeNull());
+});
+
+describe('file search phrasing', () => {
+  it('finds a resume without "my"', () => {
+    expect(parseFindFile('find resume')).toBe('resume');
+    expect(parseFindFile('show me all resume files')).toBe('resume');
+  });
+  it('drops filler words before searching', () => {
+    expect(searchTerm('my resume file')).toBe('resume');
+    expect(searchTerm('avinash resume')).toBe('avinash resume');
+  });
+  it('picks results past the fifth', () => {
+    expect(parseResultCommand('open number 11')?.index).toBe(11);
+    expect(parseResultCommand('the seventh one')?.index).toBe(7);
+  });
 });

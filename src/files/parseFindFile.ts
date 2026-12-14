@@ -4,7 +4,7 @@ const FILLER = /^(?:hey\s+)?(?:kaira|kyra|kira|kara)[\s,]+/i;
 const POLITE = /^(?:please\s+)?(?:can you\s+|could you\s+)?/i;
 const MARKER = '(?:files?|documents?|docs?|pdfs?|folders?|spreadsheets?|presentations?|photos?|images?|pictures?|videos?|sheets?)';
 const EN_VERB = new RegExp(
-  `^(?:find|locate|search\\s+for|look\\s+for|where(?:'s|\\s+is|\\s+are))\\s+(?:me\\s+)?(?:(?:my|the|a|an)\\s+)?(.+?)$`,
+  `^(?:find|locate|search\\s+for|look\\s+for|show\\s+(?:me\\s+)?all|list(?:\\s+all)?|where(?:'s|\\s+is|\\s+are))\\s+(?:me\\s+)?(?:(?:my|the|a|an)\\s+)?(.+?)$`,
   'i',
 );
 const TAIL_MARKER = new RegExp(`\\s+${MARKER}(?:\\s+(?:named|called)\\s+.+)?$`, 'i');
@@ -39,7 +39,7 @@ export function parseFindFile(text: string): string | null {
     if ((hasMarker || (hasMy && !verb)) && !/\b(?:capital|weather|news|price|meaning|recipe|restaurant|near me)\b/i.test(body)) {
       return clean(body);
     }
-    if (hasMarker) return clean(body);
+    if (hasMarker || /^(?:(?:my|the)\s+)?(?:resume|cv|biodata)$/i.test(body)) return clean(body);
     return null;
   }
   const other = HI.exec(t) ?? TE.exec(t);
@@ -54,6 +54,8 @@ export function parseFindFile(text: string): string | null {
 const ORDINALS: Readonly<Record<string, number>> = {
   it: 1, that: 1, this: 1, first: 1, '1st': 1, one: 1, second: 2, '2nd': 2, two: 2, third: 3, '3rd': 3, three: 3,
   fourth: 4, '4th': 4, four: 4, fifth: 5, '5th': 5, five: 5,
+  sixth: 6, six: 6, seventh: 7, seven: 7, eighth: 8, eight: 8, ninth: 9, nine: 9, tenth: 10, ten: 10,
+  eleventh: 11, eleven: 11, twelfth: 12, twelve: 12,
 };
 
 export interface ResultCommand {
@@ -65,7 +67,7 @@ export interface ResultCommand {
 /** "Open it", "open the second one", "show number 3 in Finder". */
 export function parseResultCommand(text: string): ResultCommand | null {
   const t = text.trim().toLowerCase().replace(/[.!?।,]+$/u, '').replace(FILLER, '').replace(POLITE, '').trim();
-  const m = /^(open|show|reveal|select|choose|pick|number|no\.?)?\s*(?:the\s+)?(?:(?:number|no\.?|result)\s*)?(it|that|this|first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|one|two|three|four|five|[1-8])(?:\s+(?:one|file|result))?(\s+in\s+finder)?$/.exec(t);
+  const m = /^(open|show|reveal|select|choose|pick|number|no\.?)?\s*(?:the\s+)?(?:(?:number|no\.?|result)\s*)?(it|that|this|first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|1[0-2]|[1-9])(?:\s+(?:one|file|result))?(\s+in\s+finder)?$/.exec(t);
   if (!m) return null;
   const index = ORDINALS[m[2]] ?? Number(m[2]);
   if (!index) return null;
