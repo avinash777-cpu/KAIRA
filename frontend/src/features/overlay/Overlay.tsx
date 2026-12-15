@@ -22,6 +22,8 @@ export default function Overlay() {
   const launch = useAppLaunch();
   const screenUp = screenView.phase !== 'hidden';
   const coreUp = files.visible || screenUp;
+  const dimUp = screenUp || files.visible || launch.visible;
+  const dimClosing = screenView.phase === 'closing' || files.closing || (launch.visible && launch.phase === 'done');
 
   useEffect(() => {
     const disconnect = connectAssistant(assistant, async (text) => {
@@ -38,7 +40,7 @@ export default function Overlay() {
 
   return (
     <>
-      {screenUp && <div className={`ov-dim${screenView.phase === 'closing' ? ' ov-dim--closing' : ''}`} />}
+      {dimUp && <div className={`ov-dim${dimClosing ? ' ov-dim--closing' : ''}`} />}
       {coreUp && (
         <div data-region="core" className={`ov-core${screenUp ? ' ov-core--screen' : ''}${files.closing || screenView.phase === 'closing' ? ' ov-core--closing' : ''}`}>
           <AICore3D state="idle" performance={perf} context={undefined} />

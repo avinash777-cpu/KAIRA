@@ -4,6 +4,8 @@ import { parseOpenApp } from './parseOpenApp';
 
 const API = (import.meta.env?.VITE_ASSISTANT_API_BASE || 'http://127.0.0.1:8787').replace(/\/$/, '');
 
+const MIN_SHOW_MS = 2200;
+
 export type AppLaunchPhase = 'showing' | 'opening' | 'done' | 'failed';
 
 export interface AppLaunchSnapshot {
@@ -82,8 +84,12 @@ export async function handleOpenApp(
     return true;
   }
 
+  const shownAt = Date.now();
   set({ visible: true, name, phase: 'showing', iconUrl: `${API}/v1/apps/icon?name=${encodeURIComponent(name)}` });
   await speak(SAY[lang].opening(name), lang);
+  // Let the build-up play out even when the voice is quick or unavailable.
+  const wait = MIN_SHOW_MS - (Date.now() - shownAt);
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   if (!isCurrent()) {
     set(HIDDEN);
     return true;
