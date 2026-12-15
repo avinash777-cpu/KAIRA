@@ -23,12 +23,13 @@ export class ScreenReader {
 
   async read(image: string, lang: keyof typeof LANGUAGE): Promise<ScreenReading> {
     const base = (process.env.ASSISTANT_API_BASE ?? DEFAULT_BASE).replace(/\/+$/, '');
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${process.env.NVIDIA_API_KEY ?? process.env.ASSISTANT_API_KEY}`,
+    };
     const send = (model: string) => this.fetcher(`${base}/chat/completions`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${process.env.NVIDIA_API_KEY ?? process.env.ASSISTANT_API_KEY}`,
-      },
+      headers,
       signal: AbortSignal.timeout(30_000),
       body: JSON.stringify({
         model,
@@ -51,15 +52,28 @@ export class ScreenReader {
         }],
       }),
     });
-    const order = [...new Set([process.env.SCREEN_MODEL, working, ...MODELS].filter((m): m is string => Boolean(m)))];
+    const tried = new Set<string>();
     let res: Response | null = null;
     let status = 0;
-    for (const model of order) {
-      const attempt = await send(model);
-      if (attempt.ok) { res = attempt; working = model; break; }
-      status = attempt.status;
-      console.log(`[backend] vision model ${model} -> ${attempt.status}`);
-      if (![400, 404, 410, 422].includes(attempt.status)) break;
+    const tryAll = async (models: (string | null | undefined)[]): Promise<boolean> => {
+      for (const model of models) {
+        if (!model || tried.has(model)) continue;
+        tried.add(model);
+        const attempt = await send(model);
+        if (attempt.ok) { res = attempt; working = model; return true; }
+        status = attempt.status;
+        console.log(`[backend] vision model ${model} -> ${attempt.status}`);
+        if (![400, 404, 410, 422].includes(attempt.status)) return true;
+      }
+      return false;
+    };
+    if (!(await tryAll([process.env.SCREEN_MODEL, working, ...MODELS]))) {
+      // Every known model is gone: ask the API what is live and try what looks like vision.
+      const listed = await this.fetcher(`${base}/models`, { headers, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+      const ids = listed?.ok ? ((await listed.json()) as { data?: { id: string }[] }).data?.map((m) => m.id) ?? [] : [];
+      const likely = ids.filter((id) => /(vl\b|vision|llava|pixtral|gemma-[34]|qwen\d?(\.\d)?-?vl|qwen3\.\d|maverick|scout|cosmos|mistral-(medium|large)-[34])/i.test(id) && !/embed|rerank|guard|safety|reward/i.test(id));
+      console.log(`[backend] live vision candidates: ${likely.slice(0, 8).join(', ') || 'none found'}`);
+      await tryAll(likely.slice(0, 8));
     }
     if (!res) throw new Error(`vision_${status}`);
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
