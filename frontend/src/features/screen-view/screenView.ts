@@ -50,7 +50,13 @@ const ASK = [
   /స్క్రీన్.*(?:ఏం|ఏమి|చెప్పు)/u,
 ];
 
-export const isScreenQuestion = (text: string): boolean => ASK.some((re) => re.test(text));
+// Any sentence about what is "on my screen" is a question for the screen reader,
+// e.g. "names of folders on my screen" or "is there an error on screen".
+const ON_SCREEN = /\b(?:on|in|at|from)\s+(?:my\s+|the\s+|this\s+|your\s+)?screen\b|\bmy screen\b/i;
+const NOT_A_QUESTION = /\b(?:brightness|lock|saver|record(?:ing)?|share|sharing|timeout|resolution|mirror|off|sleep)\b/i;
+
+export const isScreenQuestion = (text: string): boolean =>
+  ASK.some((re) => re.test(text)) || (ON_SCREEN.test(text) && !NOT_A_QUESTION.test(text));
 
 const SAY = {
   en: { looking: 'Let me look.', desktop: 'I can only see your screen from the desktop app.', failed: "I couldn't read your screen.", permission: 'I need Screen Recording permission in System Settings.' },
