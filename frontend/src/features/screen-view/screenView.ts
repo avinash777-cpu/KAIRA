@@ -35,6 +35,8 @@ export function useScreenView(): ScreenSnapshot {
   );
 }
 
+export const getScreenSnapshot = (): ScreenSnapshot => snapshot;
+
 export function dismissScreen(): void {
   if (snapshot.phase === 'hidden' || snapshot.phase === 'closing') return;
   if (timer) clearTimeout(timer);
@@ -71,7 +73,8 @@ async function speak(text: string, lang: Lang): Promise<void> {
   await ttsController.finish();
 }
 
-async function look(lang: Lang, isCurrent: () => boolean, asked: string): Promise<void> {
+/** Takes a screenshot and answers `asked` about it (or describes it when empty). */
+export async function lookAtScreen(lang: Lang, isCurrent: () => boolean, asked: string): Promise<void> {
   const desktop = window.kairaDesktop;
   if (!desktop) return speak(SAY[lang].desktop, lang);
   if (timer) clearTimeout(timer);
@@ -117,6 +120,6 @@ export async function handleScreen(text: string, lang: Lang, isCurrent: () => bo
     return true;
   }
   if (!isScreenQuestion(text) && !(open && /^look again$/.test(short))) return false;
-  await look(lang, isCurrent, open && /^look again$/.test(short) ? '' : text);
+  await lookAtScreen(lang, isCurrent, open && /^look again$/.test(short) ? '' : text);
   return true;
 }

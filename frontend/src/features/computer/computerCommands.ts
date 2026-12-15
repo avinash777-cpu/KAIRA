@@ -24,7 +24,10 @@ async function speak(text: string, lang: 'en' | 'hi' | 'te'): Promise<void> {
 
 export async function handleListFolder(text: string, lang: 'en' | 'hi' | 'te', isCurrent: () => boolean): Promise<boolean> {
   const place = parseListFolder(text);
-  if (!place) return false;
+  return place ? listFolderNow(place, lang, isCurrent) : false;
+}
+
+export async function listFolderNow(place: string, lang: 'en' | 'hi' | 'te', isCurrent: () => boolean): Promise<boolean> {
   let said: string;
   try {
     const res = await fetch(`${API}/v1/computer/list?where=${encodeURIComponent(place)}`);

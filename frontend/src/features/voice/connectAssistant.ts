@@ -2,9 +2,10 @@ import { ttsController } from './tts';
 import { voiceSession, setVoiceCommandHandler } from './session';
 import { handleShutdown } from '../boot-shutdown/power';
 import { handleOpenApp } from '../app-launch/appLaunch';
-import { getFileFindSnapshot, handleFindFile, handleResultCommand } from '../file-search/fileFind';
+import { getFileFindSnapshot, handleFindFile, handleResultCommand, searchFiles } from '../file-search/fileFind';
 import { handleListFolder } from '../computer/computerCommands';
 import { handleScreen } from '../screen-view/screenView';
+import { runIntent, understand } from '../intent/intent';
 import { FOLLOW_UP_WINDOW_MS } from './config';
 import type { AssistantService } from '../../services/assistant';
 
@@ -42,8 +43,9 @@ export function connectAssistant(assistant: AssistantService, shutDown: typeof h
         || (await handleResultCommand(text, turnLang, current))
         || (await handleListFolder(text, turnLang, current))
         || (await handleFindFile(text, turnLang, current))
-        // "open" is for apps only and "find" is for files, so neither guesses at the other.
-        || handleOpenApp(text, turnLang, current))
+        || handleOpenApp(text, turnLang, current, (q) => searchFiles(q, turnLang, current)))
+      // Not a phrase she knows: work out what the sentence means.
+      .then(async (handled) => handled || (current() && runIntent(await understand(text), turnLang, current)))
       .then((handled) => {
         if (!handled) return askAssistant();
         if (current()) voiceSession.notifyResponseComplete();

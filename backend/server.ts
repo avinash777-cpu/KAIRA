@@ -35,6 +35,7 @@ import { AppLauncher } from './appLauncher';
 import { FileFinder } from './fileFinder';
 import { ScreenReader } from './screenReader';
 import { listFolder } from './computer';
+import { IntentRouter } from './intentRouter';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -158,6 +159,7 @@ export function createBackendServer(
   const apps = options.apps ?? new AppLauncher();
   const files = options.files ?? new FileFinder();
   const screenReader = new ScreenReader();
+  const intents = new IntentRouter();
 
   return createServer(async (req, res) => {
     if (handleHud(req, res)) return;
@@ -189,6 +191,29 @@ export function createBackendServer(
         service: 'holographic-response-backend',
         tts: { available: true },
       });
+      return;
+    }
+
+    // What a sentence means. Only KAIRA's own page may ask.
+    if (path === '/v1/intent' && method === 'POST') {
+      const origin = req.headers.origin;
+      if (origin && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        sendJson(res, 403, { error: { code: 'forbidden_origin' } });
+        return;
+      }
+      try {
+        const body = await jsonBody(req) as { text?: unknown; filesOnScreen?: unknown; screenPanelOpen?: unknown };
+        if (!intents.configured || typeof body?.text !== 'string' || !body.text.trim()) {
+          sendJson(res, 200, { intent: 'chat' });
+          return;
+        }
+        sendJson(res, 200, await intents.route(body.text, {
+          filesOnScreen: Math.max(0, Number(body.filesOnScreen) || 0),
+          screenPanelOpen: body.screenPanelOpen === true,
+        }));
+      } catch {
+        sendJson(res, 200, { intent: 'chat' });
+      }
       return;
     }
 

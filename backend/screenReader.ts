@@ -27,14 +27,14 @@ export class ScreenReader {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${process.env.NVIDIA_API_KEY ?? process.env.ASSISTANT_API_KEY}`,
     };
-    const send = (model: string) => this.fetcher(`${base}/chat/completions`, {
+    const post = (model: string, extra: Record<string, unknown>) => this.fetcher(`${base}/chat/completions`, {
       method: 'POST',
       headers,
       signal: AbortSignal.timeout(30_000),
       body: JSON.stringify({
         model,
+        ...extra,
         max_tokens: 1500,
-        chat_template_kwargs: { enable_thinking: false },
         temperature: 0.2,
         messages: [{
           role: 'user',
@@ -56,6 +56,11 @@ export class ScreenReader {
         }],
       }),
     });
+    // Ask for no long "thinking" first; a model that rejects the switch gets a plain request.
+    const send = async (model: string): Promise<Response> => {
+      const quick = await post(model, { chat_template_kwargs: { enable_thinking: false } });
+      return quick.status === 400 ? post(model, {}) : quick;
+    };
     const tried = new Set<string>();
     let res: Response | null = null;
     let status = 0;
