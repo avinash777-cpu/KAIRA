@@ -7,6 +7,7 @@ import {
   REPLY_WATCHDOG_MS,
   TTS_COOLDOWN_MS,
   FOLLOW_UP_WINDOW_MS,
+  CONVERSATION_GRACE_MS,
   FOLLOW_UP_START_DELAY_MS,
   SLEEP_PHRASES,
   HARD_STOP_PHRASES,
@@ -78,6 +79,8 @@ export class VoiceController {
   private followUpStartTimer: number | null = null;
   private followUpWindowTimer: number | null = null;
   private followUpRemaining = FOLLOW_UP_WINDOW_MS;
+  /** When the last real command was heard; mishears within this span keep her listening. */
+  private lastTurnAt = 0;
   private followUpStartedAt = 0;
 
   private followUpGateUnsub: (() => void) | null = null;
@@ -351,7 +354,7 @@ export class VoiceController {
       this.setError("Didn't hear anything");
       // Re-arming here restarted the follow-up window every time, so noise could
       // loop forever and keep the wake word blocked.
-      this.transition(VOICE_STATES.SLEEPING, 'capture-empty');
+      this.keepListeningOr('capture-empty');
       return;
     }
 
@@ -431,6 +434,7 @@ export class VoiceController {
       this.replyPending = true;
       this.replace({ replyStatus: 'pending' });
       this.startReplyWatchdog();
+      this.lastTurnAt = Date.now();
       console.log(`[KAIRA voice] Dispatching reply for STT text (${spoken.length} chars, ${finalLang})`);
       try {
         const abort = this.commandHandler(spoken, finalLang);
@@ -483,7 +487,7 @@ export class VoiceController {
       this.setError(visibleError);
       console.error(`[KAIRA voice] STT failed: ${visibleError} (status=${status} code=${code ?? 'none'} body=${body})`);
       if (this.snapshot.state === VOICE_STATES.PROCESSING) {
-        this.transition(VOICE_STATES.SLEEPING, 'stt-error');
+        this.keepListeningOr('stt-error');
       }
     } finally {
       this.sttInFlight -= 1;
@@ -491,14 +495,30 @@ export class VoiceController {
       // stuck on PROCESSING. A dispatched reply keeps PROCESSING/ANSWERING
       // until the assistant reports completion, cancellation, or error.
       if (!this.replyPending && this.snapshot.state === VOICE_STATES.PROCESSING) {
-        this.transition(VOICE_STATES.SLEEPING, 'stt-empty');
+        this.keepListeningOr('stt-empty');
       }
     }
   }
 
+  /**
+   * After a mishear, noise or a failed reply, keep listening for a short while
+   * instead of going back to sleep, so the user need not say the wake word again.
+   * The span runs from the last real command, so noise alone can never hold her awake.
+   */
+  private keepListeningOr(reason: string): void {
+    const recent = Date.now() - this.lastTurnAt < CONVERSATION_GRACE_MS;
+    const state = this.snapshot.state;
+    if (recent && (state === VOICE_STATES.PROCESSING || state === VOICE_STATES.CAPTURING || state === VOICE_STATES.ANSWERING)) {
+      this.captureOrigin = 'follow_up';
+      this.transition(VOICE_STATES.FOLLOW_UP, reason);
+      return;
+    }
+    this.transition(VOICE_STATES.SLEEPING, reason);
+  }
+
   private handleEmptyTranscript(): void {
     this.setError("Didn't catch that");
-    this.transition(VOICE_STATES.SLEEPING, 'empty-transcript');
+    this.keepListeningOr('empty-transcript');
   }
 
   // ─── Reply completion ───
@@ -530,7 +550,7 @@ export class VoiceController {
     this.setError('Reply failed');
     const state = this.snapshot.state;
     if (state !== VOICE_STATES.PROCESSING && state !== VOICE_STATES.ANSWERING) return;
-    this.transition(VOICE_STATES.SLEEPING, 'reply-error');
+    this.keepListeningOr('reply-error');
   }
 
   private startReplyWatchdog(): void {

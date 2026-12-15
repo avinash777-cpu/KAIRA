@@ -22,8 +22,8 @@ export default function Overlay() {
   const launch = useAppLaunch();
   const screenUp = screenView.phase !== 'hidden';
   const coreUp = files.visible || screenUp;
-  const dimUp = screenUp || files.visible || launch.visible;
-  const dimClosing = screenView.phase === 'closing' || files.closing || (launch.visible && launch.phase === 'done');
+  const dimUp = screenUp || launch.visible;
+  const dimClosing = screenView.phase === 'closing' || (launch.visible && launch.phase === 'done');
 
   useEffect(() => {
     const disconnect = connectAssistant(assistant, async (text) => {
