@@ -2,7 +2,7 @@
 
 const DEFAULT_BASE = 'https://integrate.api.nvidia.com/v1';
 // Tried in order; a model that is retired (404/410) or unavailable is skipped.
-const MODELS = ['nvidia/nemotron-nano-12b-v2-vl', 'meta/llama-3.2-90b-vision-instruct', 'meta/llama-3.2-11b-vision-instruct', 'microsoft/phi-3.5-vision-instruct'];
+const MODELS = ['nvidia/nemotron-3.5-super-vl-120b-a12b', 'nvidia/nemotron-nano-12b-v2-vl', 'meta/llama-3.2-90b-vision-instruct', 'meta/llama-3.2-11b-vision-instruct', 'microsoft/phi-3.5-vision-instruct'];
 let working: string | null = null;
 const LANGUAGE = { en: 'English', hi: 'Hindi', te: 'Telugu' } as const;
 
@@ -33,7 +33,8 @@ export class ScreenReader {
       signal: AbortSignal.timeout(30_000),
       body: JSON.stringify({
         model,
-        max_tokens: 300,
+        max_tokens: 1500,
+        chat_template_kwargs: { enable_thinking: false },
         temperature: 0.2,
         messages: [{
           role: 'user',
@@ -76,15 +77,15 @@ export class ScreenReader {
       await tryAll(likely.slice(0, 8));
     }
     if (!res) throw new Error(`vision_${status}`);
-    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    const all = (data.choices?.[0]?.message?.content ?? '').replace(/[*#`]/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const data = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
+    const all = (data.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/[*#`]/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
     const fields = { app: '', windows: '', flagged: '' };
     const lines = all.filter((line) => {
       const found = /^(app|windows|flagged)\s*:\s*(.*)$/i.exec(line);
       if (found) fields[found[1].toLowerCase() as keyof typeof fields] = found[2].slice(0, 40);
       return !found;
     });
-    if (lines.length === 0) throw new Error('vision_empty');
+    if (lines.length === 0) { console.log(`[backend] vision model ${working} returned no text`); throw new Error('vision_empty'); }
     const title = lines.length > 1 ? lines[0].replace(/[.:]+$/, '') : '';
     return { title, summary: (title ? lines.slice(1) : lines).join(' '), ...fields };
   }
