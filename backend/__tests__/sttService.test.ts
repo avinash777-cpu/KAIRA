@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { SttService } from '../sttService';
 
+// These tests exercise the multi-language retry, which is off by default to save quota.
+process.env.STT_RETRY_LANGS = 'en,hi,te';
+
 interface PassMock {
   language: string;
   text: string;

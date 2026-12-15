@@ -331,7 +331,10 @@ export class SttService {
       | { label: string; status: 'ok'; result: PassResult }
       | { label: string; status: 'error'; error: unknown };
 
-    const labels = ['en', 'hi', 'te'] as const;
+    // Every pass costs one request of a small daily quota, so only English is retried
+    // unless more are asked for (STT_RETRY_LANGS=en,hi,te).
+    const wanted = (process.env.STT_RETRY_LANGS ?? 'en').split(',').map((l) => l.trim());
+    const labels = (['en', 'hi', 'te'] as const).filter((l) => l === 'en' || wanted.includes(l));
     const passPromises = labels.map((label) => runPass(label, label).then(
       (result): PassOutcome => ({ label, status: 'ok', result }),
       (error: unknown): PassOutcome => ({ label, status: 'error', error }),
@@ -639,7 +642,8 @@ export class SttService {
     // model field
     parts.push(Buffer.from(`--${boundary}\r\n`));
     parts.push(Buffer.from('Content-Disposition: form-data; name="model"\r\n\r\n'));
-    parts.push(Buffer.from('whisper-large-v3\r\n'));
+    // The turbo model is faster and has its own, larger free quota.
+    parts.push(Buffer.from(`${process.env.WHISPER_MODEL || 'whisper-large-v3-turbo'}\r\n`));
 
     // response_format field
     parts.push(Buffer.from(`--${boundary}\r\n`));

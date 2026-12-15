@@ -65,7 +65,7 @@ async function speak(text: string, lang: Lang): Promise<void> {
   await ttsController.finish();
 }
 
-async function look(lang: Lang, isCurrent: () => boolean): Promise<void> {
+async function look(lang: Lang, isCurrent: () => boolean, asked: string): Promise<void> {
   const desktop = window.kairaDesktop;
   if (!desktop) return speak(SAY[lang].desktop, lang);
   if (timer) clearTimeout(timer);
@@ -82,7 +82,7 @@ async function look(lang: Lang, isCurrent: () => boolean): Promise<void> {
     const res = await fetch(`${API}/v1/screen`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image: shot.image, lang }),
+      body: JSON.stringify({ image: shot.image, lang, question: asked }),
     });
     if (res.ok) reading = await res.json();
   } catch {
@@ -111,6 +111,6 @@ export async function handleScreen(text: string, lang: Lang, isCurrent: () => bo
     return true;
   }
   if (!isScreenQuestion(text) && !(open && /^look again$/.test(short))) return false;
-  await look(lang, isCurrent);
+  await look(lang, isCurrent, open && /^look again$/.test(short) ? '' : text);
   return true;
 }

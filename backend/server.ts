@@ -235,7 +235,8 @@ export function createBackendServer(
           return;
         }
         const lang = body.lang === 'hi' || body.lang === 'te' ? body.lang : 'en';
-        sendJson(res, 200, await screenReader.read(body.image, lang));
+        const question = typeof (body as { question?: unknown }).question === 'string' ? (body as { question: string }).question : '';
+        sendJson(res, 200, await screenReader.read(body.image, lang, question));
       } catch (err) {
         console.log(`[backend] screen read failed: ${err instanceof Error ? err.message : 'unknown'}`);
         sendJson(res, 502, { error: { code: 'screen_read_failed' } });

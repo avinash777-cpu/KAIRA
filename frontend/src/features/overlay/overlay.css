@@ -1,6 +1,6 @@
 html.overlay, html.overlay body, html.overlay #root { background: transparent !important; margin: 0; }
 html.overlay body::before, html.overlay body::after { display: none !important; }
-.ov-core { position: fixed; left: 50%; top: 50%; width: 380px; height: 380px; margin: -190px 0 0 -190px; z-index: 1; overflow: hidden; border-radius: 50%; background: #000; animation: ov-in 500ms ease-out both; }
+.ov-core { position: fixed; left: 50%; top: 50%; width: 380px; height: 380px; margin: -190px 0 0 -190px; z-index: 1; overflow: hidden; border-radius: 50%; background: rgba(0, 0, 0, 0.45); animation: ov-in 500ms ease-out both; }
 .ov-core--closing { animation: ov-out 500ms ease-in 600ms both; }
 @keyframes ov-in { from { opacity: 0; } }
 @keyframes ov-out { to { opacity: 0; } }
@@ -10,3 +10,5 @@ html.overlay body::before, html.overlay body::after { display: none !important; 
 /* Dims the desktop behind the screen view; sits under the Core and the panel. */
 .ov-dim { position: fixed; inset: 0; z-index: 0; background: rgba(0, 0, 0, 0.78); animation: ov-in 300ms ease-out both; }
 .ov-dim--closing { animation: ov-out 620ms ease-in both; }
+/* The dashboard dims its widgets behind the file cards; over the desktop it stays clear. */
+html.overlay .ff-shade { display: none; }
