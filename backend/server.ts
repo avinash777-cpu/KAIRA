@@ -33,6 +33,7 @@ import type { SttResult } from './sttService';
 import { handleHud } from './hud-backend.mjs';
 import { AppLauncher } from './appLauncher';
 import { FileFinder } from './fileFinder';
+import { ScreenReader } from './screenReader';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -155,6 +156,7 @@ export function createBackendServer(
   const stt = options.stt ?? new SttService();
   const apps = options.apps ?? new AppLauncher();
   const files = options.files ?? new FileFinder();
+  const screenReader = new ScreenReader();
 
   return createServer(async (req, res) => {
     if (handleHud(req, res)) return;
@@ -186,6 +188,36 @@ export function createBackendServer(
         service: 'holographic-response-backend',
         tts: { available: true },
       });
+      return;
+    }
+
+    // Screen reading: only KAIRA's own page may send a screenshot.
+    if (path === '/v1/screen' && method === 'POST') {
+      const origin = req.headers.origin;
+      if (origin && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        sendJson(res, 403, { error: { code: 'forbidden_origin' } });
+        return;
+      }
+      if (!screenReader.configured) {
+        sendJson(res, 503, { error: { code: 'screen_not_configured' } });
+        return;
+      }
+      if (Number(req.headers['content-length'] ?? 0) > 2_000_000) {
+        sendJson(res, 413, { error: { code: 'image_too_large' } });
+        return;
+      }
+      try {
+        const body = await jsonBody(req) as { image?: unknown; lang?: unknown };
+        if (typeof body?.image !== 'string' || !/^data:image\/(jpeg|png);base64,/.test(body.image)) {
+          sendJson(res, 400, { error: { code: 'bad_image' } });
+          return;
+        }
+        const lang = body.lang === 'hi' || body.lang === 'te' ? body.lang : 'en';
+        sendJson(res, 200, await screenReader.read(body.image, lang));
+      } catch (err) {
+        console.log(`[backend] screen read failed: ${err instanceof Error ? err.message : 'unknown'}`);
+        sendJson(res, 502, { error: { code: 'screen_read_failed' } });
+      }
       return;
     }
 

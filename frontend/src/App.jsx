@@ -40,6 +40,8 @@ import { coreEvents } from "./core/animation/eventBus";
 import { TASK_KINDS, nextTaskId } from "./core/animation/tasks";
 import { CoreStateController } from "./core/AICore3D";
 import { createAssistantService } from "./services/assistant";
+import { connectAssistant } from "./features/voice/connectAssistant";
+import { handleScreen } from "./features/screen-view/screenView";
 import { detectLanguage } from "../../backend/shared/language";
 import { ttsController, useTts } from "./features/voice/tts";
 import { handleOpenApp } from "./features/app-launch/appLaunch";
@@ -48,7 +50,7 @@ import FileFindPanel from "./features/file-search/FileFindPanel";
 import BootScreen from "./features/boot-shutdown/BootScreen";
 import { handleShutdown } from "./features/boot-shutdown/power";
 import AppLaunchPopup from "./features/app-launch/AppLaunchPopup";
-import { voiceSession, setVoiceCommandHandler } from "./features/voice/session";
+import { voiceSession } from "./features/voice/session";
 import { startVoiceBootstrap } from "./features/voice/session/voiceBootstrap";
 import { useVoiceStateLabel } from "./features/voice/session/useVoiceStateLabel";
 import { VoiceDebugPanel } from "./features/voice/VoiceDebugPanel";
@@ -190,6 +192,7 @@ function TopBar({ assistant }) {
       const openToken = ++typedOpenToken;
       if (await handleShutdown(value, typedLang)) return;
       const current = () => openToken === typedOpenToken;
+      if (await handleScreen(value, typedLang, current)) return;
       if (await handleResultCommand(value, typedLang, current)) return;
       if (await handleFindFile(value, typedLang, current)) return;
       if (await handleOpenApp(value, typedLang, current, (q) => searchFiles(q, typedLang, current))) return;
@@ -895,60 +898,7 @@ export default function App() {
   const assistant = assistantRef.current;
 
   // Wire voice session to assistant
-  useEffect(() => {
-    voiceSession.setWakeInterceptor(() => ttsController.stop());
-    voiceSession.setShutdownHandler(() => { void handleShutdown('kaira shut down', 'en'); });
-    let turnToken = 0;
-    setVoiceCommandHandler((text, lang) => {
-      const myToken = ++turnToken;
-      const turnLang = lang ?? 'en';
-      let completed = false;
-      const askAssistant = () => assistant.sendMessage({
-        message: text,
-        language: turnLang,
-        onChunk: (delta) => {
-          // Drop late chunks from a cancelled turn so she cannot speak again.
-          if (myToken !== turnToken) return;
-          ttsController.feed(delta, turnLang);
-        },
-        onComplete: () => {
-          if (myToken !== turnToken) return;
-          completed = true;
-          void ttsController.finish();
-          voiceSession.notifyResponseComplete();
-        },
-      }).then(() => {
-        if (myToken !== turnToken) return;
-        if (!completed) voiceSession.notifyResponseError();
-      });
-      // "Shut down" and "Open <app>" are handled here; anything else goes to the assistant.
-      handleShutdown(text, turnLang)
-        .then(async (off) => {
-          if (off) return true;
-          const current = () => myToken === turnToken;
-          return (await handleResultCommand(text, turnLang, current))
-            || (await handleFindFile(text, turnLang, current))
-            || handleOpenApp(text, turnLang, current, (q) => searchFiles(q, turnLang, current));
-        })
-        .then((handled) => {
-        if (!handled) return askAssistant();
-        if (myToken === turnToken) voiceSession.notifyResponseComplete();
-        return undefined;
-      }).catch(() => {
-        if (myToken !== turnToken) return;
-        voiceSession.notifyResponseError();
-      });
-      // Return abort function for barge-in
-      return () => {
-        turnToken += 1;
-        assistant.cancel();
-      };
-    });
-    return () => {
-      voiceSession.setWakeInterceptor(null);
-      voiceSession.setShutdownHandler(null);
-    };
-  }, [assistant]);
+  useEffect(() => connectAssistant(assistant), [assistant]);
 
   useEffect(() => () => ttsController.dispose(), []);
 

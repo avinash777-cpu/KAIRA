@@ -2,6 +2,11 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import Overlay from "./features/overlay/Overlay";
+
+// The desktop app loads this same page with ?overlay=1.
+const isOverlay = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('overlay');
+if (isOverlay) document.documentElement.classList.add('overlay');
 
 let lastWindowError: string | null = null;
 if (typeof window !== 'undefined') {
@@ -17,7 +22,7 @@ function renderApp() {
   ReactDOM.createRoot(document.getElementById("root")).render(
     <React.StrictMode>
       <RootErrorBoundary>
-        <App />
+        {isOverlay ? <Overlay /> : <App />}
       </RootErrorBoundary>
     </React.StrictMode>
   );
@@ -102,7 +107,7 @@ class RootErrorBoundary extends React.Component<
 const rootEl = document.getElementById("root");
 renderApp();
 setTimeout(() => {
-  if (rootEl && rootEl.children.length === 0) {
+  if (!isOverlay && rootEl && rootEl.children.length === 0) {
     const msg = lastWindowError ? `\n\n${lastWindowError}` : '';
     rootEl.innerHTML = `
       <div style="position:fixed;inset:0;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;font-family:system-ui,sans-serif;padding:2rem;text-align:center;" role="alert">

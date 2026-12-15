@@ -122,3 +122,11 @@ Keep the backend bound to `127.0.0.1`. If you bind it to `0.0.0.0`, other device
 ## Known issues
 
 - The voice follow-up behaviour and its core animation are due for a rework.
+
+## Desktop app (macOS)
+
+`npm run desktop` puts KAIRA in the menu bar. She listens in the background and draws her HUDs over whatever is on screen. Say "Hey Kaira, what's on my screen?".
+
+- Allow Microphone and Screen Recording for "Electron" in System Settings → Privacy & Security, then restart.
+- Close any KAIRA browser tab, so two listeners don't both answer.
+- A screenshot is sent to the vision model (`SCREEN_MODEL`, NVIDIA by default) only when you ask about your screen. It is not saved.

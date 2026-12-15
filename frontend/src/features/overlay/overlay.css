@@ -1,0 +1,12 @@
+html.overlay, html.overlay body, html.overlay #root { background: transparent !important; margin: 0; }
+html.overlay body::before, html.overlay body::after { display: none !important; }
+.ov-core { position: fixed; left: 50%; top: 50%; width: 380px; height: 380px; margin: -190px 0 0 -190px; z-index: 1; overflow: hidden; border-radius: 50%; background: #000; animation: ov-in 500ms ease-out both; }
+.ov-core--closing { animation: ov-out 500ms ease-in 600ms both; }
+@keyframes ov-in { from { opacity: 0; } }
+@keyframes ov-out { to { opacity: 0; } }
+/* Screen view: the Core sits under the capture, at (735,660) of the 1470x830 design. */
+.ov-core--screen { --u: min(calc(100vw / 1470), calc(100vh / 830)); top: calc(50% + 245 * var(--u)); width: calc(192 * var(--u)); height: calc(192 * var(--u)); margin: calc(-96 * var(--u)) 0 0 calc(-96 * var(--u)); }
+.ov-core > :not(.core-canvas) { display: none; }
+/* Dims the desktop behind the screen view; sits under the Core and the panel. */
+.ov-dim { position: fixed; inset: 0; z-index: 0; background: rgba(0, 0, 0, 0.72); animation: ov-in 300ms ease-out both; }
+.ov-dim--closing { animation: ov-out 620ms ease-in both; }

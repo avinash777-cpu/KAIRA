@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node backend/scripts/dev.cjs",
+    "desktop": "node backend/scripts/desktop.cjs",
     "build": "vite build frontend",
     "preview": "vite preview frontend",
     "typecheck": "tsc --noEmit -p frontend",
@@ -51,6 +52,7 @@
     "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.20",
+    "electron": "^45.7.0",
     "jsdom": "^31.0.1",
     "playwright": "^1.64.1",
     "postcss": "^8.4.47",

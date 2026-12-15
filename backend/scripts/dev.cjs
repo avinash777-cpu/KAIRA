@@ -44,7 +44,7 @@ function spawnBackend() {
 
 function spawnFrontend() {
   const cmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-  frontend = spawn(cmd, ['vite', 'frontend', '--port', String(FRONTEND_PORT)], {
+  frontend = spawn(cmd, ['vite', 'frontend', '--port', String(FRONTEND_PORT), ...(process.env.KAIRA_DESKTOP ? ['--open', 'false', '--strictPort'] : [])], {
     cwd: root,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env },
