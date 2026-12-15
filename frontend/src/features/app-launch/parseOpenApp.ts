@@ -12,6 +12,7 @@ const BAD_NAME = /^(?:it|this|that|the|a|an|my|up|door|file|folder|window|tab|li
 export function parseOpenApp(text: string): string | null {
   const cleaned = text
     .trim()
+    .replace(/\s+(?:for me|right now|now|again|up)$/i, '')
     .replace(/[.!?।,]+$/u, '')
     .replace(FILLER, '')
     .trim();

@@ -34,6 +34,7 @@ import { handleHud } from './hud-backend.mjs';
 import { AppLauncher } from './appLauncher';
 import { FileFinder } from './fileFinder';
 import { ScreenReader } from './screenReader';
+import { listFolder } from './computer';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -191,6 +192,27 @@ export function createBackendServer(
       return;
     }
 
+    // Folder names (Desktop, Documents, ...). Only KAIRA's own page may ask.
+    if (path === '/v1/computer/list' && method === 'GET') {
+      const origin = req.headers.origin;
+      if (origin && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        sendJson(res, 403, { error: { code: 'forbidden_origin' } });
+        return;
+      }
+      try {
+        const listing = await listFolder(url.searchParams.get('where') ?? '');
+        if (!listing) {
+          sendJson(res, 404, { error: { code: 'unknown_place' } });
+          return;
+        }
+        sendJson(res, 200, listing);
+      } catch (err) {
+        console.log(`[backend] folder list failed: ${(err as NodeJS.ErrnoException).code ?? 'unknown'}`);
+        sendJson(res, 403, { error: { code: 'folder_unreadable' } });
+      }
+      return;
+    }
+
     // Screen reading: only KAIRA's own page may send a screenshot.
     if (path === '/v1/screen' && method === 'POST') {
       const origin = req.headers.origin;
@@ -272,10 +294,12 @@ export function createBackendServer(
           const body = await jsonBody(req) as { name?: unknown };
           const app = typeof body?.name === 'string' ? await apps.find(body.name) : null;
           if (!app) {
+            console.log('[backend] app open: not found');
             sendJson(res, 404, { error: { code: 'app_not_found' } });
             return;
           }
           await apps.open(app);
+          console.log(`[backend] app open: ${app.name}`);
           sendJson(res, 200, { ok: true, name: app.name });
           return;
         }

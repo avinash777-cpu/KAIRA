@@ -3,6 +3,7 @@ import { voiceSession, setVoiceCommandHandler } from './session';
 import { handleShutdown } from '../boot-shutdown/power';
 import { handleOpenApp } from '../app-launch/appLaunch';
 import { handleFindFile, handleResultCommand, searchFiles } from '../file-search/fileFind';
+import { handleListFolder } from '../computer/computerCommands';
 import { handleScreen } from '../screen-view/screenView';
 import type { AssistantService } from '../../services/assistant';
 
@@ -36,6 +37,7 @@ export function connectAssistant(assistant: AssistantService, shutDown: typeof h
       .then(async (off) => off
         || (await handleScreen(text, turnLang, current))
         || (await handleResultCommand(text, turnLang, current))
+        || (await handleListFolder(text, turnLang, current))
         || (await handleFindFile(text, turnLang, current))
         || handleOpenApp(text, turnLang, current, (q) => searchFiles(q, turnLang, current)))
       .then((handled) => {

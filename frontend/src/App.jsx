@@ -41,6 +41,7 @@ import { TASK_KINDS, nextTaskId } from "./core/animation/tasks";
 import { CoreStateController } from "./core/AICore3D";
 import { createAssistantService } from "./services/assistant";
 import { connectAssistant } from "./features/voice/connectAssistant";
+import { handleListFolder } from "./features/computer/computerCommands";
 import { handleScreen } from "./features/screen-view/screenView";
 import { detectLanguage } from "../../backend/shared/language";
 import { ttsController, useTts } from "./features/voice/tts";
@@ -193,6 +194,7 @@ function TopBar({ assistant }) {
       if (await handleShutdown(value, typedLang)) return;
       const current = () => openToken === typedOpenToken;
       if (await handleScreen(value, typedLang, current)) return;
+      if (await handleListFolder(value, typedLang, current)) return;
       if (await handleResultCommand(value, typedLang, current)) return;
       if (await handleFindFile(value, typedLang, current)) return;
       if (await handleOpenApp(value, typedLang, current, (q) => searchFiles(q, typedLang, current))) return;
