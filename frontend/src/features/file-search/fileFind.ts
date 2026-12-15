@@ -56,6 +56,8 @@ export function dismissFileFind(): void {
   hideTimer = setTimeout(() => set(HIDDEN), CLOSE_MS);
 }
 
+export const getFileFindSnapshot = (): FileFindSnapshot => snapshot;
+
 export function useFileFind(): FileFindSnapshot {
   return useSyncExternalStore(
     (cb) => { listeners.add(cb); return () => { listeners.delete(cb); }; },

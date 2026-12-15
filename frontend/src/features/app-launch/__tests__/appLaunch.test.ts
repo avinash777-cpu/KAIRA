@@ -39,7 +39,7 @@ describe('handleOpenApp', () => {
   it('says so and opens nothing when the app is not installed', async () => {
     mockApi(null);
     await handleOpenApp('open nothingapp', 'en', () => true);
-    expect(events).toEqual(['resolve', "say:I couldn't find nothingapp on this computer.", 'speech-finished']);
+    expect(events).toEqual(['resolve', "say:I couldn't find an app called nothingapp. To look for a file, say find nothingapp.", 'speech-finished']);
   });
 
   it('does not open the app when the user interrupts during speech', async () => {

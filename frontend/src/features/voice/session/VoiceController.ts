@@ -174,6 +174,12 @@ export class VoiceController {
   }
 
   private shutdownHandler: (() => void) | null = null;
+  private followUpWindowProvider: (() => number) | null = null;
+
+  /** Lets the app listen longer while it waits for an answer, e.g. a pick from a list. */
+  setFollowUpWindowProvider(provider: (() => number) | null): void {
+    this.followUpWindowProvider = provider;
+  }
 
   setShutdownHandler(handler: (() => void) | null): void {
     this.shutdownHandler = handler;
@@ -636,7 +642,7 @@ export class VoiceController {
 
   private startFollowUpWindow(): void {
     this.clearFollowUpWindow();
-    this.followUpRemaining = FOLLOW_UP_WINDOW_MS;
+    this.followUpRemaining = this.followUpWindowProvider?.() ?? FOLLOW_UP_WINDOW_MS;
     this.followUpStartedAt = performance.now();
     this.followUpWindowTimer = window.setTimeout(() => {
       this.followUpWindowTimer = null;
@@ -741,6 +747,8 @@ export class VoiceController {
   private maybeHandleStopFromRecognizer(text: string): void {
     const state = this.snapshot.state;
     if (state !== VOICE_STATES.PROCESSING && state !== VOICE_STATES.ANSWERING) return;
+    // A question is still being transcribed: a stray word heard meanwhile must not cancel it.
+    if (state === VOICE_STATES.PROCESSING && this.sttInFlight > 0) return;
     if (this.isSleepPhrase(text)) {
       this.handleStopCommand('sleep');
       return;

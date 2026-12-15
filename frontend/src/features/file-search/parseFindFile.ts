@@ -36,6 +36,9 @@ export function parseFindFile(text: string): string | null {
     const hasMy = /^(?:find|locate|search\s+for|look\s+for|where(?:'s|\s+is|\s+are))\s+(?:me\s+)?my\s+/i.test(t);
     const hasMarker = new RegExp(`(?:^|\\s)${MARKER}(?:\\s|$)`, 'i').test(body);
     // "find the capital of France" is a question; a file search names a file or says "my".
+    // "find <name>" always means a file search, unless it is plainly a question.
+    const sure = /^(?:find|locate|search\s+for|look\s+for)\s/i.test(t) && !/\b(?:capital|weather|news|price|meaning|recipe|restaurant|near me|out|how|what|why|who|when|answer|way|best)\b/i.test(body);
+    if (sure) return clean(body);
     if ((hasMarker || (hasMy && !verb)) && !/\b(?:capital|weather|news|price|meaning|recipe|restaurant|near me)\b/i.test(body)) {
       return clean(body);
     }

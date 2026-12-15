@@ -39,7 +39,7 @@ export function useAppLaunch(): AppLaunchSnapshot {
 }
 
 const SAY = {
-  en: { opening: (n: string) => `Opening ${n}.`, missing: (n: string) => `I couldn't find ${n} on this computer.`, failed: (n: string) => `I couldn't open ${n}.` },
+  en: { opening: (n: string) => `Opening ${n}.`, missing: (n: string) => `I couldn't find an app called ${n}. To look for a file, say find ${n}.`, failed: (n: string) => `I couldn't open ${n}.` },
   hi: { opening: (n: string) => `${n} खोल रही हूँ।`, missing: (n: string) => `मुझे इस कंप्यूटर पर ${n} नहीं मिला।`, failed: (n: string) => `मैं ${n} नहीं खोल पाई।` },
   te: { opening: (n: string) => `${n} ఓపెన్ చేస్తున్నాను.`, missing: (n: string) => `ఈ కంప్యూటర్‌లో ${n} దొరకలేదు.`, failed: (n: string) => `${n} ఓపెన్ చేయలేకపోయాను.` },
 } as const;

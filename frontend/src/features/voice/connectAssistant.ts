@@ -2,14 +2,17 @@ import { ttsController } from './tts';
 import { voiceSession, setVoiceCommandHandler } from './session';
 import { handleShutdown } from '../boot-shutdown/power';
 import { handleOpenApp } from '../app-launch/appLaunch';
-import { handleFindFile, handleResultCommand, searchFiles } from '../file-search/fileFind';
+import { getFileFindSnapshot, handleFindFile, handleResultCommand } from '../file-search/fileFind';
 import { handleListFolder } from '../computer/computerCommands';
 import { handleScreen } from '../screen-view/screenView';
+import { FOLLOW_UP_WINDOW_MS } from './config';
 import type { AssistantService } from '../../services/assistant';
 
 /** Routes what was heard: to a desktop command first, otherwise to the assistant. */
 export function connectAssistant(assistant: AssistantService, shutDown: typeof handleShutdown = handleShutdown): () => void {
   voiceSession.setWakeInterceptor(() => ttsController.stop());
+  // While file results are on screen she waits longer for "open number 2".
+  voiceSession.setFollowUpWindowProvider(() => (getFileFindSnapshot().visible ? 20000 : FOLLOW_UP_WINDOW_MS));
   voiceSession.setShutdownHandler(() => { void shutDown('kaira shut down', 'en'); });
   let turnToken = 0;
   setVoiceCommandHandler((text, lang) => {
@@ -39,7 +42,8 @@ export function connectAssistant(assistant: AssistantService, shutDown: typeof h
         || (await handleResultCommand(text, turnLang, current))
         || (await handleListFolder(text, turnLang, current))
         || (await handleFindFile(text, turnLang, current))
-        || handleOpenApp(text, turnLang, current, (q) => searchFiles(q, turnLang, current)))
+        // "open" is for apps only and "find" is for files, so neither guesses at the other.
+        || handleOpenApp(text, turnLang, current))
       .then((handled) => {
         if (!handled) return askAssistant();
         if (current()) voiceSession.notifyResponseComplete();
@@ -56,6 +60,7 @@ export function connectAssistant(assistant: AssistantService, shutDown: typeof h
   });
   return () => {
     voiceSession.setWakeInterceptor(null);
+    voiceSession.setFollowUpWindowProvider(null);
     voiceSession.setShutdownHandler(null);
   };
 }

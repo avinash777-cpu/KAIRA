@@ -59,3 +59,14 @@ describe('spoken selection', () => {
     expect(parsePanelCommand('open spotify')).toBeNull();
   });
 });
+
+describe('find keyword', () => {
+  it('treats find <name> as a file search', () => {
+    expect(parseFindFile('find resume')).toBe('resume');
+    expect(parseFindFile('Hey Kaira find invoice march')).toBe('invoice march');
+  });
+  it('does not treat open as a file search or find questions as files', () => {
+    expect(parseFindFile('open resume')).toBeNull();
+    expect(parseFindFile('find out how tall everest is')).toBeNull();
+  });
+});
