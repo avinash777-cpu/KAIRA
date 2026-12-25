@@ -40,7 +40,7 @@ export async function understand(text: string): Promise<Intent> {
 export async function runIntent(intent: Intent, lang: Lang, isCurrent: () => boolean): Promise<boolean> {
   switch (intent.intent) {
     case 'open_app':
-      return handleOpenApp(`open ${intent.app}`, lang, isCurrent, (q) => searchFiles(q, lang, isCurrent));
+      return handleOpenApp(`open ${intent.app}`, lang, isCurrent);
     case 'find_file':
       return searchFiles(intent.query, lang, isCurrent, true);
     case 'pick_file':

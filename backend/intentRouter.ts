@@ -36,7 +36,7 @@ Intents:
 {"intent":"screen","question":"<the user's exact question about the screen>"}  anything about what is currently visible on the display: what is open, read or describe something shown, errors, names of things seen.
 {"intent":"screen_panel","action":"read|again|close"}  read out, redo or dismiss the screen answer already shown (only if shown).
 {"intent":"chat"}  everything else: questions, conversation, facts, advice, writing.
-Rules: if unsure, choose chat. "open X" is open_app when X is software, find_file when X is a document. Do not invent tasks.`;
+Rules: if unsure, choose chat. "open X" is always open_app, never find_file: files are only searched when the user says find, search, locate or asks where something is. Do not invent tasks.`;
 
 function parse(raw: string, ctx: IntentContext): Intent {
   const found = /\{[\s\S]*?\}/.exec(raw.replace(/<think>[\s\S]*?<\/think>/g, ''));

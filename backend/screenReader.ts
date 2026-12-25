@@ -4,6 +4,7 @@ const DEFAULT_BASE = 'https://integrate.api.nvidia.com/v1';
 // Tried in order; a model that is retired (404/410) or unavailable is skipped.
 const MODELS = ['nvidia/nemotron-3.5-super-vl-120b-a12b', 'nvidia/nemotron-nano-12b-v2-vl', 'meta/llama-3.2-90b-vision-instruct', 'meta/llama-3.2-11b-vision-instruct', 'microsoft/phi-3.5-vision-instruct'];
 let working: string | null = null;
+const BUSY = [429, 500, 502, 503, 504];
 const LANGUAGE = { en: 'English', hi: 'Hindi', te: 'Telugu' } as const;
 
 export interface ScreenReading {
@@ -68,11 +69,14 @@ export class ScreenReader {
       for (const model of models) {
         if (!model || tried.has(model)) continue;
         tried.add(model);
-        const attempt = await send(model);
+        // A busy server or a timeout gets one more try, then the next model.
+        let attempt = await send(model).catch(() => null);
+        if (!attempt || BUSY.includes(attempt.status)) attempt = await send(model).catch(() => null);
+        if (!attempt) { status = 503; console.log(`[backend] vision model ${model} -> timeout`); continue; }
         if (attempt.ok) { res = attempt; working = model; return true; }
         status = attempt.status;
         console.log(`[backend] vision model ${model} -> ${attempt.status}`);
-        if (![400, 404, 410, 422].includes(attempt.status)) return true;
+        if (![400, 404, 410, 422, ...BUSY].includes(attempt.status)) return true;
       }
       return false;
     };

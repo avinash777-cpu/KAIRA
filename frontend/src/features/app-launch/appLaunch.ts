@@ -60,8 +60,6 @@ export async function handleOpenApp(
   text: string,
   lang: Lang,
   isCurrent: () => boolean,
-  /** Tried when no app has that name, e.g. to look for a file instead. */
-  fallback?: (spoken: string) => Promise<boolean>,
 ): Promise<boolean> {
   const spoken = parseOpenApp(text);
   if (!spoken) return false;
@@ -75,8 +73,6 @@ export async function handleOpenApp(
   }
   if (!isCurrent()) return true;
 
-  if (!name && fallback && (await fallback(spoken))) return true;
-  if (!isCurrent()) return true;
   if (!name) {
     set({ visible: true, name: spoken, phase: 'failed', iconUrl: null });
     hideLater(2200);
