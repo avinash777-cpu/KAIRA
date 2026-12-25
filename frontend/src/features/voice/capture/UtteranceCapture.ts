@@ -72,7 +72,11 @@ export class UtteranceCapture {
     return this.state !== 'idle';
   }
 
-  start(onResult: (r: CaptureResult) => void): void {
+  /**
+   * `preRoll` is audio heard before the capture was asked for: a follow-up is
+   * only noticed once you are already speaking, so it must not be thrown away.
+   */
+  start(onResult: (r: CaptureResult) => void, preRoll: Float32Array[] = []): void {
     this.stop();
     this.onResult = onResult;
     this.state = 'arming';
@@ -93,6 +97,15 @@ export class UtteranceCapture {
     // the utterance. Speech onset is covered by the pending buffer opened below.
     VoskWakeWord.pauseCapture?.();
 
+    if (preRoll.length > 0) {
+      // Listen at once and replay what was already said.
+      const now = performance.now();
+      this.startTime = now - preRoll.length * CAPTURE_FRAME_MS;
+      this.openListenWindow();
+      preRoll.forEach((frame, i) => this.onFrame(frame, now - (preRoll.length - i) * CAPTURE_FRAME_MS));
+      return;
+    }
+
     this.armingTimer = window.setTimeout(() => {
       this.armingTimer = null;
       this.openListenWindow();
@@ -111,7 +124,7 @@ export class UtteranceCapture {
     }, Math.max(0, LISTEN_TIMEOUT_MS - (performance.now() - this.startTime)));
   }
 
-  private onFrame(frame: Float32Array): void {
+  private onFrame(frame: Float32Array, now = performance.now()): void {
     if (this.state === 'idle') return;
 
     const rms = computeRMS(frame);
@@ -131,8 +144,6 @@ export class UtteranceCapture {
     if (!isSpeech) {
       this.noiseFloor = 0.95 * this.noiseFloor + 0.05 * rms;
     }
-
-    const now = performance.now();
 
     if (this.state === 'listening') {
       // Waiting for speech start (hard cap from LISTEN_TIMEOUT_MS). Frames are

@@ -12,9 +12,9 @@ export const WAKE_MIN_CONFIDENCE = 0.5;
 
 // ─── Follow-up window ───
 // She keeps listening this long after answering, then sleeps until "Hey Kaira".
-export const FOLLOW_UP_WINDOW_MS = 5000;
+export const FOLLOW_UP_WINDOW_MS = 12000;
 // Mishears and failed replies within this span of a real command keep her listening.
-export const CONVERSATION_GRACE_MS = 30000;
+export const CONVERSATION_GRACE_MS = 60000;
 export const FOLLOW_UP_START_DELAY_MS = 400;
 
 // ─── Hard stop phrases (stop speaking now, stay awake in FOLLOW_UP) ───

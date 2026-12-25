@@ -306,7 +306,8 @@ export class VoiceController {
     utteranceCapture.start((result) => {
       if (token !== this.requestId) return;
       this.handleCaptureResult(result);
-    });
+      // About 0.7 s already spoken before the follow-up was noticed.
+    }, this.captureOrigin === 'follow_up' ? mic.getRingBufferFrames().slice(-23) : []);
   }
 
   private startCaptureTimeout(): void {
