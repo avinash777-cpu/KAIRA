@@ -61,9 +61,9 @@ export const isScreenQuestion = (text: string): boolean =>
   ASK.some((re) => re.test(text)) || (ON_SCREEN.test(text) && !NOT_A_QUESTION.test(text));
 
 const SAY = {
-  en: { looking: 'Let me look.', desktop: 'I can only see your screen from the desktop app.', failed: "I couldn't read your screen.", permission: 'I need Screen Recording permission in System Settings.' },
-  hi: { looking: 'देखती हूँ।', desktop: 'मैं आपकी स्क्रीन सिर्फ़ डेस्कटॉप ऐप से देख सकती हूँ।', failed: 'मैं आपकी स्क्रीन नहीं पढ़ पाई।', permission: 'मुझे स्क्रीन रिकॉर्डिंग की अनुमति चाहिए।' },
-  te: { looking: 'చూస్తున్నాను.', desktop: 'డెస్క్‌టాప్ యాప్ నుంచే మీ స్క్రీన్ చూడగలను.', failed: 'మీ స్క్రీన్ చదవలేకపోయాను.', permission: 'నాకు స్క్రీన్ రికార్డింగ్ అనుమతి కావాలి.' },
+  en: { looking: 'Let me look.', desktop: 'I can only see your screen from the desktop app.', failed: "I couldn't read your screen.", busy: 'The screen reader is busy right now. Please ask again in a minute.', permission: 'I need Screen Recording permission in System Settings.' },
+  hi: { looking: 'देखती हूँ।', desktop: 'मैं आपकी स्क्रीन सिर्फ़ डेस्कटॉप ऐप से देख सकती हूँ।', failed: 'मैं आपकी स्क्रीन नहीं पढ़ पाई।', busy: 'स्क्रीन रीडर अभी व्यस्त है, थोड़ी देर बाद पूछिए।', permission: 'मुझे स्क्रीन रिकॉर्डिंग की अनुमति चाहिए।' },
+  te: { looking: 'చూస్తున్నాను.', desktop: 'డెస్క్‌టాప్ యాప్ నుంచే మీ స్క్రీన్ చూడగలను.', failed: 'మీ స్క్రీన్ చదవలేకపోయాను.', busy: 'స్క్రీన్ రీడర్ ఇప్పుడు బిజీగా ఉంది, కాసేపటి తర్వాత అడగండి.', permission: 'నాకు స్క్రీన్ రికార్డింగ్ అనుమతి కావాలి.' },
 } as const;
 
 type Lang = keyof typeof SAY;
@@ -87,6 +87,7 @@ export async function lookAtScreen(lang: Lang, isCurrent: () => boolean, asked: 
   set({ ...HIDDEN, phase: 'reading', image: shot.image, size });
   const announced = speak(SAY[lang].looking, lang);
   let reading: Reading | null = null;
+  let busy = false;
   try {
     const res = await fetch(`${API}/v1/screen`, {
       method: 'POST',
@@ -94,6 +95,7 @@ export async function lookAtScreen(lang: Lang, isCurrent: () => boolean, asked: 
       body: JSON.stringify({ image: shot.image, lang, question: asked }),
     });
     if (res.ok) reading = await res.json();
+    else busy = ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code === 'screen_busy';
   } catch {
     reading = null;
   }
@@ -101,7 +103,7 @@ export async function lookAtScreen(lang: Lang, isCurrent: () => boolean, asked: 
   if (!isCurrent()) { dismissScreen(); return undefined; }
   if (!reading) {
     dismissScreen();
-    return speak(SAY[lang].failed, lang);
+    return speak(busy ? SAY[lang].busy : SAY[lang].failed, lang);
   }
   const { title, summary, app = '', windows = '', flagged = '' } = reading;
   set({ phase: 'done', image: shot.image, size, title, summary, app, windows, flagged });

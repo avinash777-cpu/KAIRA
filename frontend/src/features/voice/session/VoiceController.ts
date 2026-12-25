@@ -422,6 +422,15 @@ export class VoiceController {
         return;
       }
 
+      // Noise often comes back as a short, unsure "sentence"; answering it gives random replies.
+      const score = response.candidates.find((c) => c.source === response.winnerSource)?.avgLogprob ?? null;
+      const unsure = score !== null && score < -1 && response.englishRatio === 0;
+      if (unsure || /^(?:ok|okay|hmm+|um+|uh+|yeah)[.!?]*$/i.test(spoken)) {
+        console.log('[KAIRA voice] Ignoring unclear or filler transcript');
+        this.handleEmptyTranscript();
+        return;
+      }
+
       if (this.isNameToken(spoken)) {
         console.log('[KAIRA voice] Name token only; returning to follow-up');
         this.captureOrigin = 'follow_up';

@@ -264,7 +264,8 @@ export function createBackendServer(
         sendJson(res, 200, await screenReader.read(body.image, lang, question));
       } catch (err) {
         console.log(`[backend] screen read failed: ${err instanceof Error ? err.message : 'unknown'}`);
-        sendJson(res, 502, { error: { code: 'screen_read_failed' } });
+        const busy = err instanceof Error && /^vision_(429|5\d\d)$/.test(err.message);
+        sendJson(res, 502, { error: { code: busy ? 'screen_busy' : 'screen_read_failed' } });
       }
       return;
     }
