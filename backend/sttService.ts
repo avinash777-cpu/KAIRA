@@ -309,7 +309,9 @@ export class SttService {
       && firstStats.ratio >= SHORT_ENGLISH_MIN_HIT_RATIO
       && first.avgLogprob !== null
       && first.avgLogprob >= SHORT_ENGLISH_MIN_LOGPROB;
-    if (firstText && rawIsEnglish && firstScript === 'en' && (isLongEnglish || isShortEnglish)) {
+    // Forcing English on audio already heard as English repeats the same answer.
+    const onlyEnglishRetry = (process.env.STT_RETRY_LANGS ?? 'en').trim() === 'en';
+    if (firstText && rawIsEnglish && firstScript === 'en' && (onlyEnglishRetry || isLongEnglish || isShortEnglish)) {
       // Clearly English: return immediately without running the other passes.
       clearDeadline();
       const ms = Date.now() - startMs;

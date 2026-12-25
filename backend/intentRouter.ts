@@ -4,6 +4,8 @@
  * it never produces a command, a path or code.
  */
 
+import { INTENT_TARGETS } from './providers';
+
 const DEFAULT_BASE = 'https://integrate.api.nvidia.com/v1';
 const DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
 
@@ -71,30 +73,39 @@ export class IntentRouter {
   constructor(private readonly fetcher: typeof fetch = fetch) {}
 
   get configured(): boolean {
-    return Boolean(process.env.NVIDIA_API_KEY ?? process.env.ASSISTANT_API_KEY);
+    return Boolean(process.env.NVIDIA_API_KEY ?? process.env.ASSISTANT_API_KEY) || INTENT_TARGETS.some((t) => process.env[t.key]);
   }
 
   async route(text: string, ctx: IntentContext): Promise<Intent> {
-    const base = (process.env.ASSISTANT_API_BASE ?? DEFAULT_BASE).replace(/\/+$/, '');
-    const res = await this.fetcher(`${base}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${process.env.NVIDIA_API_KEY ?? process.env.ASSISTANT_API_KEY}`,
+    const fallbackKey = process.env.NVIDIA_API_KEY ?? process.env.ASSISTANT_API_KEY;
+    const targets = [
+      ...INTENT_TARGETS.map((t) => ({ ...t, apiKey: process.env[t.key], wait: 2000, limit: 400 })),
+      {
+        base: (process.env.ASSISTANT_API_BASE ?? DEFAULT_BASE).replace(/\/+$/, ''),
+        model: process.env.INTENT_MODEL || DEFAULT_MODEL, extra: {}, apiKey: fallbackKey, wait: 4000, limit: 80,
       },
-      signal: AbortSignal.timeout(4000),
-      body: JSON.stringify({
-        model: process.env.INTENT_MODEL || DEFAULT_MODEL,
-        max_tokens: 80,
-        temperature: 0,
-        messages: [
-          { role: 'system', content: SYSTEM },
-          { role: 'user', content: `File results on screen: ${ctx.filesOnScreen}. Screen answer shown: ${ctx.screenPanelOpen ? 'yes' : 'no'}.\nUser said: ${text.slice(0, 300)}` },
-        ],
-      }),
-    });
-    if (!res.ok) throw new Error(`intent_${res.status}`);
-    const data = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
-    return parse(data.choices?.[0]?.message?.content ?? '', ctx);
+    ].filter((t) => t.apiKey);
+    let status = 0;
+    for (const target of targets) {
+      const res = await this.fetcher(`${target.base}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${target.apiKey}` },
+        signal: AbortSignal.timeout(target.wait),
+        body: JSON.stringify({
+          model: target.model,
+          ...target.extra,
+          max_tokens: target.limit,
+          temperature: 0,
+          messages: [
+            { role: 'system', content: SYSTEM },
+            { role: 'user', content: `File results on screen: ${ctx.filesOnScreen}. Screen answer shown: ${ctx.screenPanelOpen ? 'yes' : 'no'}.\nUser said: ${text.slice(0, 300)}` },
+          ],
+        }),
+      }).catch(() => null);
+      if (!res?.ok) { status = res?.status ?? 408; continue; }
+      const data = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
+      return parse(data.choices?.[0]?.message?.content ?? '', ctx);
+    }
+    throw new Error(`intent_${status}`);
   }
 }

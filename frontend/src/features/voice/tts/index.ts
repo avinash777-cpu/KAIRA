@@ -30,6 +30,24 @@ import { finalizeSpeechSentence, sanitizeSpeechText, speechLangFor } from './spe
 import { speechRange } from './trimSilence';
 import { ttsClient, TtsRequestError } from './ttsClient';
 
+const LOCALE = { en: 'en-IN', hi: 'hi-IN', te: 'te-IN' } as const;
+const canSpeakLocally = (): boolean => typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+/** Speaks with the computer's voice. False when that is not possible. */
+function speakLocally(item: { text: string; lang: keyof typeof LOCALE }, stale: () => boolean): Promise<boolean> {
+  if (!canSpeakLocally()) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const utterance = new SpeechSynthesisUtterance(item.text);
+    utterance.lang = LOCALE[item.lang];
+    const done = (ok: boolean) => { clearInterval(watch); clearTimeout(limit); resolve(ok); };
+    const watch = setInterval(() => { if (stale()) { window.speechSynthesis.cancel(); done(true); } }, 100);
+    const limit = setTimeout(() => done(false), 20_000);
+    utterance.onend = () => done(true);
+    utterance.onerror = () => done(false);
+    window.speechSynthesis.speak(utterance);
+  });
+}
+
 export type TtsState = 'idle' | 'loading' | 'speaking';
 
 export interface TtsSnapshot {
@@ -386,6 +404,8 @@ class TtsController {
     }
   }
 
+  private edgeDownUntil = 0;
+
   /**
    * Retries inside the request itself, so a sentence prepared ahead recovers
    * while earlier audio is still playing instead of when its turn comes.
@@ -433,6 +453,8 @@ class TtsController {
       const bridge = this.mode === 'reply';
       let played = false;
       let failure: unknown = null;
+      // While the voice service is refusing, use the Mac's own voice at once.
+      if (Date.now() < this.edgeDownUntil && await speakLocally(item, () => generation !== this.generation)) continue;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
           const prefetched = attempt === 0 ? this.takePrefetch(item) : null;
@@ -445,6 +467,12 @@ class TtsController {
           // The voice request has already used all of its own retries.
           if (error instanceof TtsRequestError) break;
         }
+      }
+      if (generation !== this.generation) break;
+      if (!played && failure instanceof TtsRequestError && canSpeakLocally()) {
+        this.edgeDownUntil = Date.now() + 60_000;
+        this.abortPrefetch();
+        played = await speakLocally(item, () => generation !== this.generation);
       }
       if (generation !== this.generation) break;
       if (!played) {
