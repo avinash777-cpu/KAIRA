@@ -33,12 +33,22 @@ import { ttsClient, TtsRequestError } from './ttsClient';
 const LOCALE = { en: 'en-IN', hi: 'hi-IN', te: 'te-IN' } as const;
 const canSpeakLocally = (): boolean => typeof window !== 'undefined' && 'speechSynthesis' in window;
 
+// Female voices that come with macOS.
+const MAC_VOICES = { en: /veena|isha|samantha/i, hi: /lekha/i, te: /geeta|vani/i } as const;
+const macVoice = (lang: keyof typeof LOCALE): SpeechSynthesisVoice | undefined => (canSpeakLocally()
+  ? window.speechSynthesis.getVoices().find((v) => MAC_VOICES[lang].test(v.name) && v.lang.startsWith(lang))
+  : undefined);
+// The list of voices loads in the background; asking once starts it.
+if (canSpeakLocally()) window.speechSynthesis.getVoices();
+
 /** Speaks with the computer's voice. False when that is not possible. */
 function speakLocally(item: { text: string; lang: keyof typeof LOCALE }, stale: () => boolean, onStart: () => void): Promise<boolean> {
   if (!canSpeakLocally()) return Promise.resolve(false);
   return new Promise((resolve) => {
     const utterance = new SpeechSynthesisUtterance(item.text);
     utterance.lang = LOCALE[item.lang];
+    const voice = macVoice(item.lang);
+    if (voice) utterance.voice = voice;
     const done = (ok: boolean) => { clearInterval(watch); clearTimeout(limit); resolve(ok); };
     const watch = setInterval(() => { if (stale()) { window.speechSynthesis.cancel(); done(true); } }, 100);
     const limit = setTimeout(() => done(false), 20_000);
@@ -467,7 +477,8 @@ class TtsController {
       let played = false;
       let failure: unknown = null;
       // While the voice service is refusing, use the Mac's own voice at once.
-      if (Date.now() < this.edgeDownUntil && await this.sayLocally(item, generation)) continue;
+      // The computer's own voice starts with the text; the online one has to be fetched first.
+      if ((Date.now() < this.edgeDownUntil || macVoice(item.lang)) && await this.sayLocally(item, generation)) continue;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
           const prefetched = attempt === 0 ? this.takePrefetch(item) : null;

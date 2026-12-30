@@ -337,7 +337,9 @@ export class SttService {
     // Every pass costs one request of a small daily quota, so only English is retried
     // unless more are asked for (STT_RETRY_LANGS=en,hi,te).
     const wanted = (process.env.STT_RETRY_LANGS ?? 'en').split(',').map((l) => l.trim());
-    const labels = (['en', 'hi', 'te'] as const).filter((l) => l === 'en' || wanted.includes(l));
+    // Speech first heard as Hindi or Telugu is always checked in that language too.
+    const heard = (firstRawLanguage ?? '').toLowerCase().slice(0, 2);
+    const labels = (['en', 'hi', 'te'] as const).filter((l) => l === 'en' || l === heard || wanted.includes(l));
     const passPromises = labels.map((label) => runPass(label, label).then(
       (result): PassOutcome => ({ label, status: 'ok', result }),
       (error: unknown): PassOutcome => ({ label, status: 'error', error }),
