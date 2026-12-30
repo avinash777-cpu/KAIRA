@@ -6,7 +6,7 @@ const API = (import.meta.env?.VITE_ASSISTANT_API_BASE || 'http://127.0.0.1:8787'
 export type Action =
   | { type: 'scroll'; direction: 'up' | 'down'; pixels: number }
   | { type: 'key'; key: string }
-  | { type: 'click'; kind: 'left' | 'double' | 'right' }
+  | { type: 'click'; kind: 'left' | 'double' | 'right' | 'move'; at?: { x: number; y: number } }
   | { type: 'type'; text: string }
   | { type: 'url'; url: string };
 

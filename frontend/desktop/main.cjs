@@ -63,6 +63,7 @@ ipcMain.handle('kaira:capture', async (event) => {
     image: `data:image/jpeg;base64,${data}`,
     width: Math.round(display.size.width * display.scaleFactor),
     height: Math.round(display.size.height * display.scaleFactor),
+    bounds: display.bounds, // in points, for clicking what she sees
   };
 });
 ipcMain.on('kaira:show', (event) => { if (fromKaira(event.senderFrame?.url)) moveToActiveDisplay(); });

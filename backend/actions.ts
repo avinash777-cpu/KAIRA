@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 export type Action =
   | { type: 'scroll'; direction: 'up' | 'down'; pixels: number }
   | { type: 'key'; key: string }
-  | { type: 'click'; kind: 'left' | 'double' | 'right' }
+  | { type: 'click'; kind: 'left' | 'double' | 'right' | 'move'; at?: { x: number; y: number } }
   | { type: 'type'; text: string }
   | { type: 'url'; url: string };
 
@@ -50,6 +50,12 @@ function run(argv) {
     return 'done';
   }
   var at = $.CGEventGetLocation($.CGEventCreate($()));
+  if (argv.length > 2) {
+    at = $.CGPointMake(Number(argv[2]), Number(argv[3]));
+    $.CGEventPost(0, $.CGEventCreateMouseEvent($(), 5, at, 0));
+    delay(0.05);
+  }
+  if (argv[1] === 'move') return 'done';
   var right = argv[1] === 'right';
   var clicks = argv[1] === 'double' ? 2 : 1;
   for (var n = 1; n <= clicks; n++) {
@@ -75,8 +81,13 @@ export async function performAction(action: Action, runner: Runner = run, platfo
         if (!['up', 'down'].includes(action.direction) || !(pixels > 0 && pixels <= 5000)) return 'invalid';
         return await mouse('scroll', String(action.direction === 'down' ? -pixels : pixels));
       }
-      case 'click':
-        return ['left', 'double', 'right'].includes(action.kind) ? await mouse('click', action.kind) : 'invalid';
+      case 'click': {
+        if (!['left', 'double', 'right', 'move'].includes(action.kind)) return 'invalid';
+        if (action.at === undefined) return await mouse('click', action.kind);
+        const { x, y } = action.at ?? {};
+        if (![x, y].every((n) => Number.isFinite(n) && Math.abs(n) <= 20_000)) return 'invalid';
+        return await mouse('click', action.kind, String(Math.round(x)), String(Math.round(y)));
+      }
       case 'key':
         if (!Object.prototype.hasOwnProperty.call(KEYS, action.key)) return 'invalid';
         await runner('osascript', ['-e', `tell application "System Events" to ${KEYS[action.key]}`]);

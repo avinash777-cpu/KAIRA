@@ -36,6 +36,7 @@ import { FileFinder } from './fileFinder';
 import { ScreenReader } from './screenReader';
 import { listFolder } from './computer';
 import { performAction, type Action } from './actions';
+import { TaskPlanner } from './taskPlanner';
 import { IntentRouter } from './intentRouter';
 
 const PORT = Number(process.env.PORT || 8787);
@@ -160,6 +161,7 @@ export function createBackendServer(
   const apps = options.apps ?? new AppLauncher();
   const files = options.files ?? new FileFinder();
   const screenReader = new ScreenReader();
+  const planner = new TaskPlanner();
   const intents = new IntentRouter();
 
   return createServer(async (req, res) => {
@@ -252,6 +254,35 @@ export function createBackendServer(
       } catch {
         console.error('[backend] action failed');
         sendJson(res, 500, { result: 'failed' });
+      }
+      return;
+    }
+
+    // One step of an on-screen task; same strict origin rule as actions.
+    if (path === '/v1/task/step' && method === 'POST') {
+      if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.origin ?? '')) {
+        sendJson(res, 403, { error: { code: 'forbidden_origin' } });
+        return;
+      }
+      if (!planner.configured) {
+        sendJson(res, 503, { error: { code: 'task_not_configured' } });
+        return;
+      }
+      if (Number(req.headers['content-length'] ?? 0) > 2_000_000) {
+        sendJson(res, 413, { error: { code: 'image_too_large' } });
+        return;
+      }
+      try {
+        const body = await jsonBody(req) as { image?: unknown; goal?: unknown; history?: unknown };
+        if (typeof body?.image !== 'string' || !/^data:image\/(jpeg|png);base64,/.test(body.image) || typeof body.goal !== 'string') {
+          sendJson(res, 400, { error: { code: 'bad_request' } });
+          return;
+        }
+        const history = Array.isArray(body.history) ? body.history.filter((h): h is string => typeof h === 'string') : [];
+        sendJson(res, 200, await planner.next(body.image, body.goal, history));
+      } catch (err) {
+        const busy = err instanceof Error && /planner_(429|5\d\d)/.test(err.message);
+        sendJson(res, 502, { error: { code: busy ? 'task_busy' : 'task_failed' } });
       }
       return;
     }
