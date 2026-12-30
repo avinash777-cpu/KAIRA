@@ -778,8 +778,11 @@ export class VoiceController {
   }
 
   private matchesPhrase(text: string, phrases: readonly string[]): boolean {
-    const norm = this.normalize(text);
-    return norm.length > 0 && (phrases as readonly string[]).includes(norm);
+    // Letters and vowel signs of any script, so Telugu and Hindi words survive.
+    const norm = text.toLowerCase().replace(/[^\p{L}\p{M}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
+      .replace(/^(?:kaira|కైరా|कायरा) (?=.)/, '');
+    return norm.length > 0 && ((phrases as readonly string[]).includes(norm)
+      || (phrases as readonly string[]).includes(`kaira ${norm}`));
   }
 
   private isSleepPhrase(text: string): boolean {

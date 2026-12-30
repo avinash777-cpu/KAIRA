@@ -897,7 +897,7 @@ export class ResponseService extends EventEmitter {
           return answer;
         } catch (err) {
           if (started || (gate?.accepted ?? 0) > 0 || controller.signal.aborted) throw err;
-          console.log(`[backend] chat ${target.model} failed, trying the next`);
+          console.log(`[backend] chat ${target.model} failed (${err instanceof AssistantError ? err.status ?? err.code : 'error'}), trying the next`);
         }
       }
       const text = await this.provider.complete(asked, {

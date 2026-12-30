@@ -35,6 +35,10 @@ export const HARD_STOP_PHRASES = [
   'cancel',
   'never mind',
   'okay stop',
+  // Telugu and Hindi, as transcribed in their own script or in English letters.
+  'ఆపు', 'ఆపండి', 'ఆపేయ్', 'ఆగు', 'ఆగండి', 'చాలు',
+  'रुको', 'रुक जाओ', 'बस', 'बस करो', 'चुप', 'बंद करो',
+  'aapu', 'aapandi', 'aagu', 'aagandi', 'chalu', 'ruko', 'ruk jao', 'bas karo', 'chup',
 ] as const;
 
 // ─── Sleep phrases (stop and go to SLEEPING; wake word required again) ───
