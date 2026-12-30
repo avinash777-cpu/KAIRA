@@ -213,7 +213,8 @@ export class SttService {
     }
 
     const startMs = Date.now();
-    const requested = normalizeWhisperLanguage(language);
+    // STT_LANGUAGE=en in .env: one quick pass, for someone who only speaks one language.
+    const requested = normalizeWhisperLanguage(language ?? process.env.STT_LANGUAGE);
     const failures: string[] = [];
     const pending = new Map<string, AbortController>();
     let pendingAtDeadline: string[] = [];

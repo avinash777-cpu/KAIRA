@@ -211,7 +211,11 @@ export async function handleResultCommand(text: string, lang: Lang, isCurrent: (
   clearTimer();
   const files = snapshot.files;
   set({ ...snapshot, opening: cmd.index - 1, page: Math.floor((cmd.index - 1) / PAGE_SIZE) });
-  await speak(cmd.reveal ? SAY[lang].revealed(file.name) : SAY[lang].opening(file.name), lang);
+  // The file must not wait for a slow voice.
+  await Promise.race([
+    speak(cmd.reveal ? SAY[lang].revealed(file.name) : SAY[lang].opening(file.name), lang),
+    new Promise<void>((resolve) => setTimeout(resolve, 1200)),
+  ]);
   // A newer search replaced these results.
   if (snapshot.files !== files) return true;
   if (!isCurrent()) {
