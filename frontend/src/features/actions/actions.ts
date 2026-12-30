@@ -13,7 +13,8 @@ export type Action =
 const PHRASES: [RegExp, string][] = [
   [/^(?:go to (?:the )?)?next tab$/, 'next_tab'],
   [/^(?:go to (?:the )?)?previous tab$/, 'previous_tab'],
-  [/^(?:open )?(?:a )?new tab$/, 'new_tab'],
+  // Speech-to-text also writes "newtab" and "new tap".
+  [/^(?:(?:open|create|make) )?(?:(?:a|the|one|another) )?(?:new[ -]?ta[bp]|another tab)(?: (?:in|on) (?:my |the )?(?:browser|chrome|safari))?$/, 'new_tab'],
   [/^(?:refresh|reload)(?: (?:the )?page)?$/, 'refresh'],
   [/^zoom in$/, 'zoom_in'],
   [/^zoom out$/, 'zoom_out'],
@@ -38,7 +39,7 @@ export function parseAction(spoken: string, now: number = Date.now()): Action | 
     .replace(/^(?:hey\s+)?kaira[\s,]+/i, '')
     .replace(/^(?:please|can you|could you)\s+/i, '')
     .replace(/(?:\s+please)?[.!?]*$/i, '');
-  const text = said.toLowerCase();
+  const text = said.toLowerCase().replace(/,/g, '');
 
   const typed = /^type\s+(?!of\b)(.+)$/i.exec(said);
   if (typed) return { type: 'type', text: typed[1].replace(/^"(.*)"$/, '$1') };
