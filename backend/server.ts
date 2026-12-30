@@ -35,6 +35,7 @@ import { AppLauncher } from './appLauncher';
 import { FileFinder } from './fileFinder';
 import { ScreenReader } from './screenReader';
 import { listFolder } from './computer';
+import { performAction, type Action } from './actions';
 import { IntentRouter } from './intentRouter';
 
 const PORT = Number(process.env.PORT || 8787);
@@ -234,6 +235,23 @@ export function createBackendServer(
       } catch (err) {
         console.log(`[backend] folder list failed: ${(err as NodeJS.ErrnoException).code ?? 'unknown'}`);
         sendJson(res, 403, { error: { code: 'folder_unreadable' } });
+      }
+      return;
+    }
+
+    // Instant actions press keys and click, so a page Origin on this machine is required (not just allowed).
+    if (path === '/v1/actions' && method === 'POST') {
+      if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.origin ?? '')
+        || !(req.headers['content-type'] ?? '').startsWith('application/json')) {
+        sendJson(res, 403, { error: { code: 'forbidden_origin' } });
+        return;
+      }
+      try {
+        const result = await performAction(await jsonBody(req) as Action);
+        sendJson(res, result === 'invalid' ? 400 : 200, { result });
+      } catch {
+        console.error('[backend] action failed');
+        sendJson(res, 500, { result: 'failed' });
       }
       return;
     }

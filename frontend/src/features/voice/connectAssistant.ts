@@ -4,6 +4,7 @@ import { handleShutdown } from '../boot-shutdown/power';
 import { handleOpenApp } from '../app-launch/appLaunch';
 import { getFileFindSnapshot, handleFindFile, handleResultCommand } from '../file-search/fileFind';
 import { handleListFolder } from '../computer/computerCommands';
+import { handleAction } from '../actions/actions';
 import { handleScreen } from '../screen-view/screenView';
 import { runIntent, understand } from '../intent/intent';
 import { FOLLOW_UP_WINDOW_MS } from './config';
@@ -41,6 +42,7 @@ export function connectAssistant(assistant: AssistantService, shutDown: typeof h
       .then(async (off) => off
         || (await handleScreen(text, turnLang, current))
         || (await handleResultCommand(text, turnLang, current))
+        || (await handleAction(text, turnLang, current))
         || (await handleListFolder(text, turnLang, current))
         || (await handleFindFile(text, turnLang, current))
         || handleOpenApp(text, turnLang, current))
