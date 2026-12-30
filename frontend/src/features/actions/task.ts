@@ -1,6 +1,6 @@
 /** "Click the search box", "search for X on YouTube": look, take one step, look again. */
 import { ttsController } from '../voice/tts';
-import type { Action } from './actions';
+import { siteSearch, type Action } from './actions';
 
 const API = (import.meta.env?.VITE_ASSISTANT_API_BASE || 'http://127.0.0.1:8787').replace(/\/$/, '');
 const MAX_STEPS = 8;
@@ -17,11 +17,11 @@ export function parseTask(spoken: string): Task | null {
     .replace(/^(?:please|can you|could you)\s+/i, '')
     .replace(/(?:\s+please)?[.!?]*$/i, '');
   if (/^(?:click|double[ -]click|right[ -]click)(?: (?:here|this|that|it))?$/i.test(said)) return null;
-  if (/^type\s/i.test(said)) return null;
+  if (/^type\s/i.test(said) || siteSearch(said)) return null;
   if (/^(?:find|locate) (?:the )?.+ and click(?: (?:on )?it)?$/i.test(said)) return { goal: said, single: true };
   const task = /^(?:do (?:this )?task|task)[\s,:]+(.+)$/i.exec(said);
   if (task) return { goal: task[1], single: false };
-  if (/^search(?: for)? .+ (?:on|in) (?:youtube|google|this page|the page|amazon|spotify|the browser)$/i.test(said)
+  if (/^search(?: for)? .+ (?:on|in) (?:this page|the page|amazon|spotify|the browser)$/i.test(said)
     || /^(?:click|open|go to|find) .+ and (?:then )?(?:type|search|click|play|scroll) .+$/i.test(said)) {
     return { goal: said, single: false };
   }
@@ -57,6 +57,7 @@ function toAction(step: Step): Action | null {
 export async function handleTask(text: string, isCurrent: () => boolean, wait = 900): Promise<boolean> {
   const task = parseTask(text);
   if (!task) return false;
+  console.log(`[KAIRA voice] handled by: screen task (${task.single ? 'one click' : 'steps'})`);
   const desktop = window.kairaDesktop;
   if (!desktop) { await say('I can only do that from the desktop app.', isCurrent); return true; }
 

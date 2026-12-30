@@ -18,6 +18,18 @@ describe('parseAction', () => {
     expect(parseAction(said)).toEqual(action);
   });
 
+  const lofi = 'https://www.youtube.com/results?search_query=lofi%20music';
+  it.each([
+    'search for lofi music on YouTube', 'Search YouTube for lofi music.', 'search lofi music in you tube',
+    'open YouTube and search for lofi music', 'play lofi music on youtube', 'YouTube search lofi music',
+  ])('searches YouTube for "%s"', (said) => {
+    expect(parseAction(said)).toEqual({ type: 'url', url: lofi });
+  });
+
+  it('opens a known site by name', () => {
+    expect(parseAction('open YouTube')).toEqual({ type: 'url', url: 'https://www.youtube.com' });
+  });
+
   it.each(['open Spotify', 'find resume', 'next', 'close', 'copy the report to my desktop', 'type of engine in a car is what', 'what is a tab'])(
     'leaves "%s" to the other handlers',
     (said) => { expect(parseAction(said)).toBeNull(); },

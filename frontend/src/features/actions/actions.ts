@@ -32,6 +32,26 @@ const PHRASES: [RegExp, string][] = [
   [/^page down$/, 'page_down'],
 ];
 
+const SITES: Record<string, { home: string; search: string }> = {
+  youtube: { home: 'https://www.youtube.com', search: 'https://www.youtube.com/results?search_query=' },
+  google: { home: 'https://www.google.com', search: 'https://www.google.com/search?q=' },
+};
+const SITE = '(you ?tube|google)';
+
+/** Searching a known site needs no screen reading: its results page has an address. */
+export function siteSearch(said: string): Action | null {
+  const text = said.replace(/,/g, '').replace(/^open (?:you ?tube|google) and /i, (lead) => `__${lead}`);
+  const chained = /^__open (you ?tube|google) and (?:then )?(?:search|play)(?: for)? (.+)$/i.exec(text);
+  const after = new RegExp(`^(?:search|play)(?: for)? (.+?) (?:on|in) ${SITE}$`, 'i').exec(text);
+  const before = new RegExp(`^(?:search(?: (?:on|in))? ${SITE}|${SITE} search)(?: for)? (.+)$`, 'i').exec(text);
+  const [site, query] = chained ? [chained[1], chained[2]]
+    : after ? [after[2], after[1]]
+      : before ? [before[1] ?? before[2], before[3]]
+        : [undefined, undefined];
+  if (!site || !query) return null;
+  return { type: 'url', url: SITES[site.toLowerCase().replace(' ', '')].search + encodeURIComponent(query) };
+}
+
 let lastScroll: { action: Extract<Action, { type: 'scroll' }>; at: number } | null = null;
 
 export function parseAction(spoken: string, now: number = Date.now()): Action | null {
@@ -58,6 +78,11 @@ export function parseAction(spoken: string, now: number = Date.now()): Action | 
   if (/^double[ -]click$/.test(text)) return { type: 'click', kind: 'double' };
   if (/^right[ -]click$/.test(text)) return { type: 'click', kind: 'right' };
 
+  const search = siteSearch(said);
+  if (search) return search;
+  const home = /^(?:open|go to|visit|search) (you ?tube|google|gmail)$/.exec(text)?.[1].replace(' ', '');
+  if (home) return { type: 'url', url: home === 'gmail' ? 'https://mail.google.com' : SITES[home].home };
+
   const key = PHRASES.find(([pattern]) => pattern.test(text))?.[1];
   if (key) return { type: 'key', key };
 
@@ -75,6 +100,8 @@ export async function handleAction(text: string, lang: 'en' | 'hi' | 'te', isCur
   const action = parseAction(text);
   if (!action) return false;
   if (action.type === 'scroll') lastScroll = { action, at: Date.now() };
+  // Which command ran, never the words that were said.
+  console.log(`[KAIRA voice] handled by: action ${action.type}${action.type === 'key' ? ` ${action.key}` : ''}`);
   let result = 'failed';
   try {
     const res = await fetch(`${API}/v1/actions`, {

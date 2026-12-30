@@ -19,6 +19,14 @@ describe('performAction', () => {
     expect(args[1]).not.toContain('rm -rf');
   });
 
+  it('opens an encoded search page', async () => {
+    const url = 'https://www.youtube.com/results?search_query=lofi%20music';
+    const { result, runner } = await mac({ type: 'url', url });
+    expect(result).toBe('done');
+    expect(runner).toHaveBeenCalledWith('open', [url]);
+    expect((await mac({ type: 'url', url: 'https://evil.com/search?q=x' })).result).toBe('invalid');
+  });
+
   it('scrolls down with a negative wheel value', async () => {
     const { runner } = await mac({ type: 'scroll', direction: 'down', pixels: 500 });
     expect((runner.mock.calls[0][1] as string[]).slice(-2)).toEqual(['scroll', '-500']);

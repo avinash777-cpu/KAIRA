@@ -98,7 +98,9 @@ export async function performAction(action: Action, runner: Runner = run, platfo
         await runner('osascript', ['-e', TYPE, action.text]);
         return 'done';
       case 'url':
-        if (typeof action.url !== 'string' || !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(\/[\w\-./%]*)?$/i.test(action.url)) return 'invalid';
+        // A query is only accepted on the two search pages, fully percent-encoded.
+        if (typeof action.url !== 'string' || !(/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(\/[\w\-./%]*)?$/i.test(action.url)
+          || /^https:\/\/www\.(youtube\.com\/results\?search_query|google\.com\/search\?q)=[\w\-.!~*'()%]{1,600}$/.test(action.url))) return 'invalid';
         await runner('open', [action.url]);
         return 'done';
       default:

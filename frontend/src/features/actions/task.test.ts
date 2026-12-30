@@ -20,10 +20,10 @@ describe('parseTask', () => {
   it('knows a single click from a longer task', () => {
     expect(parseTask('Kaira, click the search box.')).toEqual({ goal: 'click the search box', single: true });
     expect(parseTask('find the search box and click it')?.single).toBe(true);
-    expect(parseTask('search for lofi music on YouTube')?.single).toBe(false);
+    expect(parseTask('search for cats on this page')?.single).toBe(false);
     expect(parseTask('click the search box and type lofi')?.single).toBe(false);
   });
-  it.each(['click', 'click here', 'double click', 'type click the button', 'open Spotify', 'find my resume', 'search for the meaning of life'])(
+  it.each(['click', 'click here', 'double click', 'type click the button', 'open Spotify', 'find my resume', 'search for the meaning of life', 'search for lofi on YouTube', 'open YouTube and search for lofi'])(
     'leaves "%s" alone', (said) => { expect(parseTask(said)).toBeNull(); },
   );
 });
@@ -42,7 +42,7 @@ describe('handleTask', () => {
       { action: 'key', key: 'return', label: '', risky: false },
       { action: 'done', label: 'Searched.', risky: false },
     ]);
-    await handleTask('search for lofi on youtube', () => true, 0);
+    await handleTask('search for lofi on this page', () => true, 0);
     expect(actions.map((a) => (a as { type: string }).type)).toEqual(['click', 'type', 'key']);
   });
 
