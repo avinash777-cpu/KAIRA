@@ -1,6 +1,7 @@
 /** "Click the search box", "search for X on YouTube": look, take one step, look again. */
 import { ttsController } from '../voice/tts';
 import { siteSearch, type Action } from './actions';
+import { spokenCommand } from './spoken';
 
 const API = (import.meta.env?.VITE_ASSISTANT_API_BASE || 'http://127.0.0.1:8787').replace(/\/$/, '');
 const MAX_STEPS = 8;
@@ -12,10 +13,7 @@ interface Step { action: string; x?: number; y?: number; text?: string; key?: st
 export interface Task { goal: string; single: boolean }
 
 export function parseTask(spoken: string): Task | null {
-  const said = spoken.trim()
-    .replace(/^(?:hey\s+)?kaira[\s,]+/i, '')
-    .replace(/^(?:please|can you|could you)\s+/i, '')
-    .replace(/(?:\s+please)?[.!?]*$/i, '');
+  const said = spokenCommand(spoken);
   if (/^(?:click|double[ -]click|right[ -]click)(?: (?:here|this|that|it))?$/i.test(said)) return null;
   if (/^type\s/i.test(said) || siteSearch(said)) return null;
   if (/^(?:find|locate) (?:the )?.+ and click(?: (?:on )?it)?$/i.test(said)) return { goal: said, single: true };

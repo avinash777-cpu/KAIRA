@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isScreenQuestion } from '../screen-view/screenView';
 import { handleTask, parseTask } from './task';
 
 vi.mock('../voice/tts', () => ({ ttsController: { feed: vi.fn(), finish: vi.fn(async () => {}) } }));
@@ -60,5 +61,12 @@ describe('handleTask', () => {
     let checks = 0;
     await handleTask('click the thing', () => (checks += 1) < 3, 0);
     expect(actions).toEqual([]);
+  });
+});
+
+describe('screen questions', () => {
+  it('are understood without "my"', () => {
+    for (const said of ['Kyra, read screen', 'what is in the screen', 'screen padho', 'read my screen']) expect(isScreenQuestion(said)).toBe(true);
+    for (const said of ['turn the screen off', 'increase screen brightness', 'open Spotify']) expect(isScreenQuestion(said)).toBe(false);
   });
 });

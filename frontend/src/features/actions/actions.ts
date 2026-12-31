@@ -1,5 +1,7 @@
 /** Spoken instant commands. Matched by pattern, so no model call and no waiting. */
 import { ttsController } from '../voice/tts';
+import { parseOpenApp } from '../app-launch/parseOpenApp';
+import { spokenCommand } from './spoken';
 
 const API = (import.meta.env?.VITE_ASSISTANT_API_BASE || 'http://127.0.0.1:8787').replace(/\/$/, '');
 
@@ -32,33 +34,55 @@ const PHRASES: [RegExp, string][] = [
   [/^page down$/, 'page_down'],
 ];
 
-const SITES: Record<string, { home: string; search: string }> = {
+const SITES: Record<string, { home: string; search?: string }> = {
   youtube: { home: 'https://www.youtube.com', search: 'https://www.youtube.com/results?search_query=' },
   google: { home: 'https://www.google.com', search: 'https://www.google.com/search?q=' },
+  gmail: { home: 'https://mail.google.com' },
 };
-const SITE = '(you ?tube|google)';
+const NAMES: [RegExp, string][] = [
+  [/you[ -]?tube|यूट्यूब|యూట్యూబ్/giu, 'youtube'],
+  [/गूगल|గూగుల్/gu, 'google'],
+];
+const BROWSER = /[\s,]+(?:in|on) (?:my |the )?(?:google )?(?:chrome|safari|browser)$/i;
 
-/** Searching a known site needs no screen reading: its results page has an address. */
-export function siteSearch(said: string): Action | null {
-  const text = said.replace(/,/g, '').replace(/^open (?:you ?tube|google) and /i, (lead) => `__${lead}`);
-  const chained = /^__open (you ?tube|google) and (?:then )?(?:search|play)(?: for)? (.+)$/i.exec(text);
-  const after = new RegExp(`^(?:search|play)(?: for)? (.+?) (?:on|in) ${SITE}$`, 'i').exec(text);
-  const before = new RegExp(`^(?:search(?: (?:on|in))? ${SITE}|${SITE} search)(?: for)? (.+)$`, 'i').exec(text);
-  const [site, query] = chained ? [chained[1], chained[2]]
+/**
+ * A request about a website, however it is worded. It must come before app launch
+ * and file search, which would otherwise take "youtube" for an app or a file.
+ */
+export function siteSearch(spoken: string): Action | null {
+  let text = spokenCommand(spoken).replace(BROWSER, '').replace(/,/g, '');
+  for (const [pattern, name] of NAMES) text = text.replace(pattern, name);
+  // "google chrome" and "google drive" are not the search site; a file is a file.
+  if (/\bgoogle (?:chrome|drive|docs?|maps|meet|sheets|slides|earth)\b|\b(?:file|folder|document|resume|pdf)\b/i.test(text)) return null;
+
+  // A spoken address ("youtube dot com") is opened as typed, further down.
+  if (/(?:\.| dot )(?:com|org|net|in)\b/i.test(text)) return null;
+
+  // "youtube open karo", "यूट्यूब खोलो": the app parser already knows these verbs.
+  const named = parseOpenApp(text)?.toLowerCase();
+  if (named && SITES[named]) return { type: 'url', url: SITES[named].home };
+
+  const verb = '(?:search|open|play|find|look up|go to|visit|show(?: me)?|watch)';
+  const site = '(youtube|google|gmail)';
+  const home = new RegExp(`^(?:${verb}(?: for)?(?: the)? )?${site}(?: (?:search|website|page|app))?$`, 'i').exec(text);
+  if (home) return { type: 'url', url: SITES[home[1].toLowerCase()].home };
+
+  const chained = new RegExp(`^(?:open|go to) ${site}(?: and)?(?: then)? (?:search|play|find|look up)(?: for)? (.+)$`, 'i').exec(text);
+  const after = new RegExp(`^${verb}(?: for)? (.+?) (?:on|in) ${site}$`, 'i').exec(text);
+  const before = new RegExp(`^(?:(?:search|play|find|look up)(?: (?:on|in))? ${site}|${site}(?: search)?)(?: (?:and )?(?:search|play))?(?: for)? (.+)$`, 'i').exec(text);
+  const starts = new RegExp(`^(?:search|play|find|look up|open|${site})\\b`, 'i').test(text);
+  const [where, query] = chained ? [chained[1], chained[2]]
     : after ? [after[2], after[1]]
-      : before ? [before[1] ?? before[2], before[3]]
+      : before && starts ? [before[1] ?? before[2], before[3]]
         : [undefined, undefined];
-  if (!site || !query) return null;
-  return { type: 'url', url: SITES[site.toLowerCase().replace(' ', '')].search + encodeURIComponent(query) };
+  const search = where && SITES[where.toLowerCase()].search;
+  return search && query ? { type: 'url', url: search + encodeURIComponent(query) } : null;
 }
 
 let lastScroll: { action: Extract<Action, { type: 'scroll' }>; at: number } | null = null;
 
 export function parseAction(spoken: string, now: number = Date.now()): Action | null {
-  const said = spoken.trim()
-    .replace(/^(?:hey\s+)?kaira[\s,]+/i, '')
-    .replace(/^(?:please|can you|could you)\s+/i, '')
-    .replace(/(?:\s+please)?[.!?]*$/i, '');
+  const said = spokenCommand(spoken);
   const text = said.toLowerCase().replace(/,/g, '');
 
   const typed = /^type\s+(?!of\b)(.+)$/i.exec(said);
@@ -80,8 +104,10 @@ export function parseAction(spoken: string, now: number = Date.now()): Action | 
 
   const search = siteSearch(said);
   if (search) return search;
-  const home = /^(?:open|go to|visit|search) (you ?tube|google|gmail)$/.exec(text)?.[1].replace(' ', '');
-  if (home) return { type: 'url', url: home === 'gmail' ? 'https://mail.google.com' : SITES[home].home };
+  // "new tab" in any wording, Hindi and Telugu included. Questions about tabs are left to chat.
+  if (/(?:\bnew[ -]?ta[bp]\b|न्यू टैब|नया टैब|కొత్త ట్యాబ్)/iu.test(text)
+    && !/^(?:what|why|how|who|when|is|does|find|search|type)\b/.test(text) && !/\b(?:and|then)\b/.test(text) && text.split(/\s+/).length <= 9
+    && !/\b(?:close|don't|do not)\b/.test(text)) return { type: 'key', key: 'new_tab' };
 
   const key = PHRASES.find(([pattern]) => pattern.test(text))?.[1];
   if (key) return { type: 'key', key };

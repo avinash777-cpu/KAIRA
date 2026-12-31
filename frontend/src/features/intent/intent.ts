@@ -1,4 +1,5 @@
 import { getFileFindSnapshot, handleResultCommand, searchFiles } from '../file-search/fileFind';
+import { handleAction } from '../actions/actions';
 import { handleOpenApp } from '../app-launch/appLaunch';
 import { listFolderNow } from '../computer/computerCommands';
 import { getScreenSnapshot, lookAtScreen, handleScreen } from '../screen-view/screenView';
@@ -9,6 +10,8 @@ type Lang = 'en' | 'hi' | 'te';
 
 export type Intent =
   | { intent: 'open_app'; app: string }
+  | { intent: 'web'; site: 'youtube' | 'google'; query: string }
+  | { intent: 'key'; key: string }
   | { intent: 'find_file'; query: string }
   | { intent: 'pick_file'; number: number }
   | { intent: 'file_panel'; action: 'next' | 'previous' | 'close' }
@@ -39,6 +42,10 @@ export async function understand(text: string): Promise<Intent> {
 /** Runs the task the sentence meant. Returns false when it was ordinary conversation. */
 export async function runIntent(intent: Intent, lang: Lang, isCurrent: () => boolean): Promise<boolean> {
   switch (intent.intent) {
+    case 'web':
+      return handleAction(intent.query ? `search ${intent.site} for ${intent.query}` : `open ${intent.site}`, lang, isCurrent);
+    case 'key':
+      return handleAction(intent.key === 'refresh' ? 'refresh' : intent.key.replace('_', ' '), lang, isCurrent);
     case 'open_app':
       return handleOpenApp(`open ${intent.app}`, lang, isCurrent);
     case 'find_file':

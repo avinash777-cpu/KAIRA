@@ -11,6 +11,8 @@ const DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
 
 export type Intent =
   | { intent: 'open_app'; app: string }
+  | { intent: 'web'; site: 'youtube' | 'google'; query: string }
+  | { intent: 'key'; key: string }
   | { intent: 'find_file'; query: string }
   | { intent: 'pick_file'; number: number }
   | { intent: 'file_panel'; action: 'next' | 'previous' | 'close' }
@@ -26,11 +28,14 @@ export interface IntentContext {
 
 const PLACES = ['desktop', 'documents', 'downloads', 'pictures', 'music', 'movies', 'applications', 'home'];
 const CHAT: Intent = { intent: 'chat' };
+const KEY_NAMES = ['new_tab', 'next_tab', 'previous_tab', 'refresh', 'zoom_in', 'zoom_out', 'page_up', 'page_down'];
 
 const SYSTEM = `You route a voice command for a desktop assistant. Reply with ONE line of JSON and nothing else.
 Choose the intent that matches what the user MEANS, however they phrase it, in any language.
 Intents:
 {"intent":"open_app","app":"<app name>"}  launch an application (Spotify, Chrome, WhatsApp, Notes...). Only for software, never for documents.
+{"intent":"web","site":"youtube|google","query":"<what to search, empty to just open the site>"}  search or open YouTube or Google in the browser. A website is never an app or a file.
+{"intent":"key","key":"new_tab|next_tab|previous_tab|refresh|zoom_in|zoom_out|page_up|page_down"}  control the browser.
 {"intent":"find_file","query":"<words in the file name>"}  look for a document, PDF, photo, resume, invoice... on the computer.
 {"intent":"pick_file","number":<n>}  choose result n from the file results already on screen (only if results are on screen).
 {"intent":"file_panel","action":"next|previous|close"}  page through or dismiss the file results (only if results are on screen).
@@ -52,6 +57,8 @@ function parse(raw: string, ctx: IntentContext): Intent {
   const text = (v: unknown, max = 60): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
   switch (data.intent) {
     case 'open_app': { const app = text(data.app, 40); return app ? { intent: 'open_app', app } : CHAT; }
+    case 'web': return data.site === 'youtube' || data.site === 'google' ? { intent: 'web', site: data.site, query: text(data.query, 120) } : CHAT;
+    case 'key': return KEY_NAMES.includes(String(data.key)) ? { intent: 'key', key: String(data.key) } : CHAT;
     case 'find_file': { const query = text(data.query); return query ? { intent: 'find_file', query } : CHAT; }
     case 'pick_file': {
       const n = Number(data.number);

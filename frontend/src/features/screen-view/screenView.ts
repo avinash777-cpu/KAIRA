@@ -54,11 +54,13 @@ const ASK = [
 
 // Any sentence about what is "on my screen" is a question for the screen reader,
 // e.g. "names of folders on my screen" or "is there an error on screen".
+// "read screen", "what is in screen", "screen padho", with or without "my".
+const LOOSE = /\b(?:read|describe|check|see|look at|explain|summari[sz]e|what(?:'?s| is))\b[^.?!]{0,20}\bscreen\b|\bscreen\b.{0,12}\b(?:padh[a-z]*|chadu[a-z]*|read)\b/i;
 const ON_SCREEN = /\b(?:on|in|at|from)\s+(?:my\s+|the\s+|this\s+|your\s+)?screen\b|\bmy screen\b/i;
 const NOT_A_QUESTION = /\b(?:brightness|lock|saver|record(?:ing)?|share|sharing|timeout|resolution|mirror|off|sleep)\b/i;
 
 export const isScreenQuestion = (text: string): boolean =>
-  ASK.some((re) => re.test(text)) || (ON_SCREEN.test(text) && !NOT_A_QUESTION.test(text));
+  ASK.some((re) => re.test(text)) || ([LOOSE, ON_SCREEN].some((re) => re.test(text)) && !NOT_A_QUESTION.test(text));
 
 const SAY = {
   en: { looking: 'Let me look.', desktop: 'I can only see your screen from the desktop app.', failed: "I couldn't read your screen.", busy: 'The screen reader is busy right now. Please ask again in a minute.', permission: 'I need Screen Recording permission in System Settings.' },
