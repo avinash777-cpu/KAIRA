@@ -1,8 +1,9 @@
 /** Picks the next step of an on-screen task from a screenshot. The image is never stored or logged. */
 
-// The paid model (Freefall's default) goes first when its key is set; the free ones back it up.
+// OpenRouter goes first when its key is set, the others back it up. It uses a free model unless
+// OPENROUTER_MODEL names another (openai/gpt-6.1-terra is paid).
 const TARGETS = [
-  { key: 'OPENROUTER_API_KEY', base: 'https://openrouter.ai/api/v1', model: 'openai/gpt-6.1-terra', extra: { reasoning: { effort: 'low' } } },
+  { key: 'OPENROUTER_API_KEY', base: 'https://openrouter.ai/api/v1', model: 'google/gemma-4-31b-it:free', extra: {} },
   { key: 'GEMINI_API_KEY', base: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.8-flash', extra: { reasoning_effort: 'low' } },
   { key: 'GROQ_API_KEY', base: 'https://api.groq.com/openai/v1', model: 'qwen/qwen3.8-27b', extra: { reasoning_effort: 'none' } },
 ];
@@ -61,12 +62,13 @@ export class TaskPlanner {
     for (const target of TARGETS) {
       const key = process.env[target.key];
       if (!key) continue;
+      const model = (target.key === 'OPENROUTER_API_KEY' && process.env.OPENROUTER_MODEL) || target.model;
       const res = await this.fetcher(`${target.base}/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
         signal: AbortSignal.timeout(12_000),
         body: JSON.stringify({
-          model: target.model,
+          model,
           ...target.extra,
           temperature: 0,
           max_tokens: 1000,
@@ -82,12 +84,12 @@ export class TaskPlanner {
       if (res?.ok) {
         const data = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
         const step = parseStep(data.choices?.[0]?.message?.content ?? '');
-        if (step) { console.log(`[backend] task step by ${target.model}: ${step.action}`); return step; }
+        if (step) { console.log(`[backend] task step by ${model}: ${step.action}`); return step; }
         status = 502;
       } else {
         status = res?.status ?? 503;
       }
-      console.log(`[backend] task model ${target.model} -> ${status}`);
+      console.log(`[backend] task model ${model} -> ${status}`);
     }
     throw new Error(`planner_${status}`);
   }
