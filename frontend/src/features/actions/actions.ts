@@ -76,7 +76,11 @@ export function siteSearch(spoken: string): Action | null {
       : before && starts ? [before[1] ?? before[2], before[3]]
         : [undefined, undefined];
   const search = where && SITES[where.toLowerCase()].search;
-  return search && query ? { type: 'url', url: search + encodeURIComponent(query) } : null;
+  if (search && query) return { type: 'url', url: search + encodeURIComponent(query) };
+  // A bare "search for X" is the web. "my", "file" or "find" mean this Mac.
+  const web = /^(?:search(?: for)?|look up) (?!my\b|(?:on |in )?(?:this|the) page\b)(.+)$/i.exec(text)?.[1];
+  return web && !/\b(?:my|files?|folders?|documents?|resume|pdfs?|photos?|page|screen|desktop|downloads)\b/i.test(web)
+    ? { type: 'url', url: SITES.google.search + encodeURIComponent(web) } : null;
 }
 
 let lastScroll: { action: Extract<Action, { type: 'scroll' }>; at: number } | null = null;

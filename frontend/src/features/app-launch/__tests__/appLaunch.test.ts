@@ -22,6 +22,17 @@ function mockApi(known: string | null, openOk = true) {
 }
 
 describe('handleOpenApp', () => {
+  it('sends a website, not a file search, for an unknown name', async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { body: string }) => {
+      if (url.includes('/v1/apps/resolve')) return new Response('{}', { status: 404 });
+      sent.push([url.replace(/^.*\/v1/, '/v1'), JSON.parse(init!.body)]);
+      return new Response(JSON.stringify({ result: 'done' }));
+    }));
+    await handleOpenApp('open youtube', 'en', () => true);
+    expect(sent).toEqual([['/v1/actions', { type: 'url', url: 'https://youtube.com' }]]);
+  });
+
   beforeEach(() => { events.length = 0; });
 
   it('ignores text that is not an open request', async () => {
@@ -36,10 +47,12 @@ describe('handleOpenApp', () => {
     expect(events).toEqual(['resolve', 'say:Opening Spotify.', 'speech-finished', 'open-app']);
   });
 
-  it('says so and opens nothing when the app is not installed', async () => {
+  it('opens the website when no app has that name', async () => {
     mockApi(null);
     await handleOpenApp('open nothingapp', 'en', () => true);
-    expect(events).toEqual(['resolve', "say:I couldn't find an app called nothingapp. To look for a file, say find nothingapp.", 'speech-finished']);
+    // The mock answers the website request without "done", so she says it failed.
+    expect(events).toContain('say:Opening nothingapp.');
+    expect(events).toContain("say:I couldn't open nothingapp.");
   });
 
   it('does not open the app when the user interrupts during speech', async () => {

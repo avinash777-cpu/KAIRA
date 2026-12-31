@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { ttsController } from '../voice/tts';
 import { parseOpenApp } from './parseOpenApp';
+import { siteUrl } from '../actions/openSite';
 
 const API = (import.meta.env?.VITE_ASSISTANT_API_BASE || 'http://127.0.0.1:8787').replace(/\/$/, '');
 
@@ -65,13 +66,37 @@ export async function handleOpenApp(
   if (!spoken) return false;
 
   let name: string | null = null;
+  // Only a clear "no such app" may turn into a website; a failed lookup may not.
+  let noSuchApp = false;
+  // "open the Amazon website" names a site even if an app is called Amazon.
+  const wantsSite = /\s(?:website|web site|site)$/i.test(spoken);
   try {
     const res = await fetch(`${API}/v1/apps/resolve?name=${encodeURIComponent(spoken)}`);
-    if (res.ok) name = ((await res.json()) as { name?: string }).name ?? null;
+    noSuchApp = res.status === 404;
+    if (res.ok && !wantsSite) name = ((await res.json()) as { name?: string }).name ?? null;
   } catch {
     name = null;
   }
   if (!isCurrent()) return true;
+
+  if (!name && (noSuchApp || wantsSite)) {
+    console.log('[KAIRA voice] handled by: website');
+    const announced = speak(SAY[lang].opening(spoken), lang);
+    let shown = false;
+    try {
+      const res = await fetch(`${API}/v1/actions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'url', url: siteUrl(spoken) }),
+      });
+      shown = ((await res.json()) as { result?: string }).result === 'done';
+    } catch {
+      shown = false;
+    }
+    await announced;
+    if (!shown && isCurrent()) await speak(SAY[lang].failed(spoken), lang);
+    return true;
+  }
 
   if (!name) {
     set({ visible: true, name: spoken, phase: 'failed', iconUrl: null });
