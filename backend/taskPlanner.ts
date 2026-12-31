@@ -1,6 +1,8 @@
 /** Picks the next step of an on-screen task from a screenshot. The image is never stored or logged. */
 
+// The paid model (Freefall's default) goes first when its key is set; the free ones back it up.
 const TARGETS = [
+  { key: 'OPENROUTER_API_KEY', base: 'https://openrouter.ai/api/v1', model: 'openai/gpt-6.1-terra', extra: { reasoning: { effort: 'low' } } },
   { key: 'GEMINI_API_KEY', base: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.8-flash', extra: { reasoning_effort: 'low' } },
   { key: 'GROQ_API_KEY', base: 'https://api.groq.com/openai/v1', model: 'qwen/qwen3.8-27b', extra: { reasoning_effort: 'none' } },
 ];
